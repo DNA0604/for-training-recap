@@ -1,6 +1,7 @@
 # Changelog
 
 ## 29 November 2026 — T2 pendaftaran mandiri
+- Pemohon cukup memilih peran. Program/Jenjang dan Keterangan opsional.
 - Tambah halaman Ajukan Akses, OAuth pemohon, status permohonan, dan reaktivasi.
 - Simpan perubahan di tab permohonan dengan ID permintaan dan pemulihan penulisan.
 

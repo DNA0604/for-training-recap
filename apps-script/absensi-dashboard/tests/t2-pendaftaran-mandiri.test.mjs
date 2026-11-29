@@ -52,8 +52,10 @@ test('T2 membatasi permohonan sendiri, input, pembatalan, dan tiga permohonan pe
   const history=t.access.records('Riwayat_Akses').length;
   assert.throws(()=>submit(a,'invalid_01',{peran:'admin_pelatihan'}),/Pilih Petugas/);
   assert.throws(()=>submit(a,'invalid_02',{keterangan:'=FORMULA()'}),/Keterangan/);
-  const first=submit(a).permohonan;
-  assert.equal(submit(a).permohonan.id,first.id);
+  const first=submit(a,'01',{cakupan:undefined}).permohonan;
+  assert.equal(first.cakupan,'');
+  assert.equal(first.keterangan,'');
+  assert.equal(submit(a,'01',{cakupan:undefined}).permohonan.id,first.id);
   assert.throws(()=>submit(a,'01',{cakupan:'Berbeda'}),/ID permintaan/);
   assert.throws(()=>submit(a,'02'),/satu permohonan aktif/);
   assert.deepEqual(call(b,'muatPermohonanSaya').permohonan,[]);

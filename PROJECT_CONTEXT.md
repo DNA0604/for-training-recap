@@ -3,6 +3,7 @@
 Status updated: 29 November 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
 ## T2: pendaftaran mandiri dan reaktivasi — 29 November 2026
+Pemohon cukup memilih peran. Program/Jenjang dan Keterangan opsional.
 T2 menambah alur Ajukan Akses di Akses.gs dengan sesi dan gerbang pemohon terpisah. Pemohon dapat membuat, memeriksa, memperbaiki, atau membatalkan permohonan sesuai status. Pendaftaran dan reaktivasi belum mengubah akun. Persetujuan Admin menyusul di T3. [Panduan T2](apps-script/absensi-dashboard/docs/T2_PENDAFTARAN_MANDIRI.md).
 
 ## T1: fondasi akses — 29 November 2026

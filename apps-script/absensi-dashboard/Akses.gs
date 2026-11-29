@@ -340,9 +340,9 @@ function jenisIdentitasPemohon_(users,identity){
   if(byEmail)throw Error('Akun terdaftar belum dapat mengajukan reaktivasi. Hubungi Admin.');
   return 'pendaftaran';
 }
-function teksPemohon_(value,max,label,wajib){
+function teksPemohon_(value,max,label){
   const text=teksAkses_(value);
-  if((value!=null&&typeof value!=='string')||(wajib&&!text)||text.length>max||/^[=+@-]/.test(text)||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(text))throw Error(label+' tidak valid.');
+  if((value!=null&&typeof value!=='string')||text.length>max||/^[=+@-]/.test(text)||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(text))throw Error(label+' tidak valid.');
   return text;
 }
 function tandaTokenPemohon_(body,secret){
@@ -440,9 +440,9 @@ function simpanPerubahanPemohon_(book,cfg,user,action,input){
       const role=teksAkses_(input.peran);
       if(!['petugas_kelas','pengajar'].includes(role))throw Error('Pilih Petugas Kelas atau Pengajar.');
       after.peran_diminta=role;
-      after.cakupan_diminta=teksPemohon_(input.cakupan,300,'Cakupan',true);
+      after.cakupan_diminta=teksPemohon_(input.cakupan,300,'Cakupan');
     }
-    after.keterangan=teksPemohon_(input.keterangan,700,'Keterangan',false);
+    after.keterangan=teksPemohon_(input.keterangan,700,'Keterangan');
   }
   const event={id_event:eventId,id_permohonan:after.id_permohonan,aksi:action,status_sebelum:before?.status||'',
     status_sesudah:after.status,oleh:user.email,waktu:now,catatan_pemohon:'',catatan_internal:signature};
@@ -498,9 +498,9 @@ function halamanPermohonanAkses_(callback){
       <h3 id="applicationTitle">Permohonan baru</h3>
       <div id="applicationScope">
         <div class="field"><label for="requestedRole">Peran</label><select id="requestedRole"><option value="petugas_kelas">Petugas Kelas</option><option value="pengajar">Pengajar</option></select></div>
-        <div class="field"><label for="requestedScope">Program dan Jenjang yang diminta</label><input id="requestedScope" maxlength="300"></div>
+        <div class="field"><label for="requestedScope">Program dan Jenjang yang diminta (opsional)</label><input id="requestedScope" maxlength="300"></div>
       </div>
-      <div class="field"><label for="applicationReason">Keterangan</label><textarea id="applicationReason" maxlength="700" rows="3"></textarea></div>
+      <div class="field"><label for="applicationReason">Keterangan (opsional)</label><textarea id="applicationReason" maxlength="700" rows="3"></textarea></div>
       <button class="primary" type="submit" id="submitApplication">Kirim Permohonan</button>
     </form>
   </section>
@@ -536,7 +536,6 @@ function halamanPermohonanAkses_(callback){
     editing=row;previous=prior||'';retry=null;
     el('applicationTitle').textContent=row?'Perbaiki permohonan':session.jenis==='reaktivasi'?'Ajukan reaktivasi':'Permohonan baru';
     el('applicationScope').hidden=session.jenis==='reaktivasi';
-    el('requestedScope').required=session.jenis==='pendaftaran';
     el('requestedRole').value=row?.peran||'petugas_kelas';
     el('requestedScope').value=row?.cakupan||'';
     el('applicationReason').value=row?.keterangan||'';
