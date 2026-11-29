@@ -1,6 +1,9 @@
 # Monitoring Pelatihan Pegawai — handoff
 
-Status updated: 28 November 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
+Status updated: 29 November 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
+
+## T1: fondasi akses — 29 November 2026
+T1 dibangun dari Tahap 7. Ganti **Akses.gs** lalu siapkan fondasi melalui panel spreadsheet milik pemilik. Tab baru ditambahkan tanpa perubahan header lama. Admin Utama berawal dari pemilik, dapat dialihkan oleh pemegang jabatan, dan dapat dipulihkan oleh pemilik teknis. Penulisan multi-baris memakai tanda terima direktori dan audit jabatan tersendiri. Peran utama tetap dipakai oleh sesi. Deployment Google belum diuji. [Panduan pemasangan](apps-script/absensi-dashboard/docs/T1_FONDASI_AKSES.md).
 
 ## Pemuatan tahap 7: pengajuan koreksi dan Jenjang Admin — 28 November 2026
 Stage 6 timings (27 November) showed muatPengajuanKoreksiPanitia at 2.3 seconds and cepat_jenjang at 0.56-1.13 seconds of the fast path. Stage 7 (Akses.gs only, no switches, no rule exceptions) skips the three big table reads when there are no correction requests and defers the Admin's Jenjang list until it is accessed. Not deployed or live-tested. [Details](apps-script/absensi-dashboard/docs/TAHAP7_PENGAJUAN_KOREKSI_DAN_JENJANG_ADMIN.md).

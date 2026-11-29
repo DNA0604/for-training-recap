@@ -1,5 +1,9 @@
 # Changelog
 
+## 29 November 2026 — T1 fondasi akses
+- Akses.gs: tab akses aditif, Admin Utama, pemulihan pemilik, transaksi multi-baris, audit jabatan dan cakupan sesi bersama.
+- Tes T1 mencakup kompatibilitas akun lama, pembatasan Admin, pengulangan transaksi, pembatalan cache, dan pemulihan setelah kegagalan parsial.
+
 ## 2026-11-28 — correction list without large reads and lazy Jenjang list for Admin (stage 7)
 - Akses.gs only; no switches and no new agent-rule exceptions (no data is stored, unneeded reads are skipped). 7A: muatPengajuanKoreksiPanitia_ returns an empty list without reading Peserta, Keikutsertaan or Sesi when there are no requests; with requests the output is unchanged and names are resolved through maps. 7B: on gateway calls and the pre-write re-check the Admin's Jenjang list (two sheet reads) is read only when the `jenjang` property is accessed (server checks use it only for restricted roles); restricted roles and the boot response stay eager.
 - Warm-state comparison (mocked services, not Google latency; identical responses and sheet contents): empty correction list 7 to 2 data reads (17 to 7 service calls), QR issuance 9 to 5 reads, session entry 9 to 8, manual attendance 14 to 11. 500 tests pass (5 new; two fail on stage 6 code). The earlier assumption that opening the access workbook cost about 1.5 seconds was wrong; the time came from the three table reads. Not deployed or live-tested. [Details](apps-script/absensi-dashboard/docs/TAHAP7_PENGAJUAN_KOREKSI_DAN_JENJANG_ADMIN.md).
