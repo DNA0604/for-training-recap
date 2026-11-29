@@ -1,5 +1,9 @@
 # Changelog
 
+## 29 November 2026 — T2 pendaftaran mandiri
+- Tambah halaman Ajukan Akses, OAuth pemohon, status permohonan, dan reaktivasi.
+- Simpan perubahan di tab permohonan dengan ID permintaan dan pemulihan penulisan.
+
 ## 29 November 2026 — T1 fondasi akses
 - Akses.gs: tab akses aditif, Admin Utama, pemulihan pemilik, transaksi multi-baris, audit jabatan dan cakupan sesi bersama.
 - Tes T1 mencakup kompatibilitas akun lama, pembatasan Admin, pengulangan transaksi, pembatalan cache, dan pemulihan setelah kegagalan parsial.

@@ -2,6 +2,9 @@
 
 Status updated: 29 November 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## T2: pendaftaran mandiri dan reaktivasi — 29 November 2026
+T2 menambah alur Ajukan Akses di Akses.gs dengan sesi dan gerbang pemohon terpisah. Pemohon dapat membuat, memeriksa, memperbaiki, atau membatalkan permohonan sesuai status. Pendaftaran dan reaktivasi belum mengubah akun. Persetujuan Admin menyusul di T3. [Panduan T2](apps-script/absensi-dashboard/docs/T2_PENDAFTARAN_MANDIRI.md).
+
 ## T1: fondasi akses — 29 November 2026
 T1 dibangun dari Tahap 7. Ganti **Akses.gs** lalu siapkan fondasi melalui panel spreadsheet milik pemilik. Tab baru ditambahkan tanpa perubahan header lama. Admin Utama berawal dari pemilik, dapat dialihkan oleh pemegang jabatan, dan dapat dipulihkan oleh pemilik teknis. Penulisan multi-baris memakai tanda terima direktori dan audit jabatan tersendiri. Peran utama tetap dipakai oleh sesi. Deployment Google belum diuji. [Panduan pemasangan](apps-script/absensi-dashboard/docs/T1_FONDASI_AKSES.md).
 

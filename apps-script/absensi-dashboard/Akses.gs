@@ -92,7 +92,7 @@ function auditAkses_(book,plan,status,actor){
   t.sheet.appendRow(t.header.map(k=>r[k]===undefined?'':r[k]));SpreadsheetApp.flush();naikkanVersiDirektoriAkses_();
 }
 /** Validasi snapshot sebelum menulis. Pemanggil memegang ScriptLock. */
-function siapkanBarisRencanaAkses_(book,plan){
+function siapkanBarisRencanaAkses_(book,plan,versiDirektori=true){
   const schema=Object.assign(skemaDirektoriAkses_(),skemaFondasiAkses_()),key=schema[plan.sheet]?.[0];
   if(!['Pengguna','Penugasan_Jenjang','Peran_Pengguna','Permohonan','Riwayat_Permohonan','Audit_Aplikasi'].includes(plan.sheet)||
      !plan.id||!plan.after||plan.after[key]!==plan.id)throw Error('Rencana akses tidak valid.');
@@ -108,9 +108,11 @@ function siapkanBarisRencanaAkses_(book,plan){
       return ['created_at','updated_at','waktu'].includes(k)&&v?new Date(v):v===undefined?'':v;
     });
     const targetRow=matches[0]?matches[0].baris:table.sheet.getLastRow()+1;
-    if(plan.sheet==='Pengguna')table.sheet.getRange(targetRow,table.header.indexOf('google_sub')+1,1,1).setNumberFormat('@');
+    if(targetRow>10001)throw Error('Batas baris tab '+plan.sheet+' tercapai.');
+    const idGoogle=plan.sheet==='Pengguna'?'google_sub':plan.sheet==='Permohonan'?'sub_pemohon':null;
+    if(idGoogle)table.sheet.getRange(targetRow,table.header.indexOf(idGoogle)+1,1,1).setNumberFormat('@');
     table.sheet.getRange(targetRow,1,1,table.header.length).setValues([row]);
-    SpreadsheetApp.flush();naikkanVersiDirektoriAkses_();
+    SpreadsheetApp.flush();if(versiDirektori)naikkanVersiDirektoriAkses_();
     const verify=tabelAkses_(book,plan.sheet).records.filter(r=>teksAkses_(r.data[key])===plan.id);
     if(verify.length!==1||!same(verify[0].data,plan.after))throw Error('Verifikasi penyimpanan akses gagal.');
   };
@@ -262,11 +264,14 @@ function acakLoginAkses_(){return (Utilities.getUuid()+Utilities.getUuid()).repl
 function mulaiUjiLoginGoogle(){return mulaiAlurGoogleAkses_('uji_identitas');}
 function mulaiLoginAplikasiPanitia(){if(!aplikasiPanitiaAktif_())throw Error('Login aplikasi belum aktif.');return mulaiAlurGoogleAkses_('aplikasi');}
 function mulaiVerifikasiAkunPanitia(){if(!aplikasiPanitiaAktif_())throw Error('Login aplikasi belum aktif.');return mulaiAlurGoogleAkses_('verifikasi_akun');}
+function hashAlurGoogleAkses_(tujuan,cfg,google){
+  return hashAkses_(serialAkses_([cfg,google,['aplikasi','verifikasi_akun','permohonan'].includes(tujuan)?modeAplikasiPanitia_():null]));
+}
 function mulaiAlurGoogleAkses_(tujuan){
   const cfg=konfigurasiAkses_(),google=konfigurasiGoogleAkses_();if(!cfg||cfg.status!=='SIAP'||!google||google.callback!==callbackGoogleAkses_())throw Error('Uji login belum disiapkan oleh pemilik.');
   const state='AKS-'+acakLoginAkses_(),browser=acakLoginAkses_(),verifier=acakLoginAkses_(),nonce=acakLoginAkses_();
   const challenge=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,verifier,Utilities.Charset.UTF_8)).replace(/=+$/,'');
-  const record={tujuan,secret_hash:hashAkses_(browser),verifier,nonce,expires:Date.now()+300000,config_hash:hashAkses_(serialAkses_([cfg,google,['aplikasi','verifikasi_akun'].includes(tujuan)?modeAplikasiPanitia_():null]))};
+  const record={tujuan,secret_hash:hashAkses_(browser),verifier,nonce,expires:Date.now()+300000,config_hash:hashAlurGoogleAkses_(tujuan,cfg,google)};
   cacheLoginAkses_().put('GOOGLE-AKSES|'+state,JSON.stringify(record),300);
   const params={client_id:google.client_id,redirect_uri:google.callback,response_type:'code',scope:'openid email profile',state,nonce,code_challenge:challenge,code_challenge_method:'S256',prompt:'select_account'};
   return {sukses:true,state,browser_key:browser,url:'https://accounts.google.com/o/oauth2/v2/auth?'+Object.keys(params).map(k=>encodeURIComponent(k)+'='+encodeURIComponent(params[k])).join('&')};
@@ -296,9 +301,9 @@ function tukarLoginGoogleAkses_(d,tujuan){
   if(!/^AKS-[a-f0-9]{64}$/i.test(state)||!/^[a-f0-9]{64}$/i.test(key)||!code||code.length>4096||/[\r\n]/.test(code))throw Error('Permintaan uji login tidak valid.');
   const lock=LockService.getScriptLock();lock.waitLock(10000);let pending,google;
   try{
-    const cache=cacheLoginAkses_(),raw=cache.get('GOOGLE-AKSES|'+state);if(!raw)throw Error('Sesi uji kedaluwarsa/sudah dipakai. Mulai login baru dari tab yang sama.');pending=JSON.parse(raw);if((pending.tujuan||'uji_identitas')!==tujuan||!['aplikasi','uji_identitas','verifikasi_akun'].includes(tujuan))throw Error('Tujuan login tidak sesuai.');if(['aplikasi','verifikasi_akun'].includes(tujuan)&&!aplikasiPanitiaAktif_())throw Error('Login aplikasi belum aktif.');
+    const cache=cacheLoginAkses_(),raw=cache.get('GOOGLE-AKSES|'+state);if(!raw)throw Error('Sesi uji kedaluwarsa/sudah dipakai. Mulai login baru dari tab yang sama.');pending=JSON.parse(raw);if((pending.tujuan||'uji_identitas')!==tujuan||!['aplikasi','uji_identitas','verifikasi_akun','permohonan'].includes(tujuan))throw Error('Tujuan login tidak sesuai.');if(['aplikasi','verifikasi_akun','permohonan'].includes(tujuan)&&!aplikasiPanitiaAktif_())throw Error('Login aplikasi belum aktif.');
     if(pending.expires<Date.now()||pending.secret_hash!==hashAkses_(key))throw Error('Sesi browser login tidak cocok. Mulai login baru dari tab yang sama.');
-    google=konfigurasiGoogleAkses_();if(!google||pending.config_hash!==hashAkses_(serialAkses_([konfigurasiAkses_(),google,['aplikasi','verifikasi_akun'].includes(tujuan)?modeAplikasiPanitia_():null]))||google.callback!==callbackGoogleAkses_())throw Error('Konfigurasi akses berubah. Mulai uji login baru.');
+    google=konfigurasiGoogleAkses_();if(!google||pending.config_hash!==hashAlurGoogleAkses_(tujuan,konfigurasiAkses_(),google)||google.callback!==callbackGoogleAkses_())throw Error('Konfigurasi akses berubah. Mulai uji login baru.');
     cache.remove('GOOGLE-AKSES|'+state);
   }finally{lock.releaseLock();}
   const token=ambilGoogleAkses_('https://oauth2.googleapis.com/token',{method:'post',contentType:'application/x-www-form-urlencoded',payload:{client_id:google.client_id,client_secret:google.client_secret,code,code_verifier:pending.verifier,redirect_uri:google.callback,grant_type:'authorization_code'},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true});
@@ -308,10 +313,299 @@ function tukarLoginGoogleAkses_(d,tujuan){
   if(!['https://accounts.google.com','accounts.google.com'].includes(claims.iss)||claims.aud!==google.client_id||claims.azp&&claims.azp!==google.client_id||claims.nonce!==pending.nonce||!Number.isFinite(claims.exp)||claims.exp<=Date.now()/1000||!Number.isFinite(claims.iat)||claims.iat>Date.now()/1000+300||claims.iat<Date.now()/1000-600||!/^[A-Za-z0-9_-]{1,255}$/.test(String(claims.sub||'')))throw Error('Klaim identitas Google tidak sesuai permintaan login.');
   const profile=ambilGoogleAkses_('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+token.access_token},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true});
   if(profile.email_verified!==true||profile.sub!==claims.sub)throw Error('Email/identitas Google belum terverifikasi.');
-  const current=konfigurasiGoogleAkses_();if(!current||pending.config_hash!==hashAkses_(serialAkses_([konfigurasiAkses_(),current,['aplikasi','verifikasi_akun'].includes(tujuan)?modeAplikasiPanitia_():null])))throw Error('Konfigurasi berubah selama uji login. Ulangi.');
-  const identity=identitasDirektoriAkses_({email:emailAkses_(profile.email),sub:String(profile.sub),nama:teksAkses_(profile.name)||emailAkses_(profile.email)},state);if(tujuan==='verifikasi_akun')return {sukses:true,tujuan:'verifikasi_akun'};return tujuan==='aplikasi'?simpanSesiPanitia_(identity):identity;
+  const current=konfigurasiGoogleAkses_();if(!current||pending.config_hash!==hashAlurGoogleAkses_(tujuan,konfigurasiAkses_(),current))throw Error('Konfigurasi berubah selama uji login. Ulangi.');
+  const verified={email:emailAkses_(profile.email),sub:String(profile.sub),nama:teksAkses_(profile.name)||emailAkses_(profile.email)};
+  if(tujuan==='permohonan')return terbitkanTokenPemohon_(verified,key,pending.config_hash);
+  const identity=identitasDirektoriAkses_(verified,state);if(tujuan==='verifikasi_akun')return {sukses:true,tujuan:'verifikasi_akun'};return tujuan==='aplikasi'?simpanSesiPanitia_(identity):identity;
 }
+/** T2: akses pemohon berdiri sendiri. Token ini bukan sesi panitia. */
+function konfigurasiPemohon_(){
+  const cfg=konfigurasiAkses_(),props=PropertiesService.getScriptProperties();
+  const key='AKSES_FONDASI|'+(cfg&&cfg.id);
+  const secret=props.getProperty(key+'|AUDIT'),google=konfigurasiGoogleAkses_();
+  if(!cfg||cfg.status!=='SIAP'||props.getProperty(key)!=='aktif'||!secret||!google||!aplikasiPanitiaAktif_())throw Error('Permohonan akses belum tersedia.');
+  return {secret,id:cfg.id,hash:hashKonfigurasiSesiAkses_()};
+}
+function mulaiPermohonanAksesPanitia(){
+  konfigurasiPemohon_();
+  return mulaiAlurGoogleAkses_('permohonan');
+}
+function jenisIdentitasPemohon_(users,identity){
+  const byEmail=users.find(r=>emailAkses_(r.data.email_google)===identity.email)?.data;
+  const bySub=users.find(r=>r.data.google_sub===identity.sub)?.data;
+  if((bySub&&bySub!==byEmail)||(byEmail?.google_sub&&byEmail!==bySub))throw Error('Identitas Google berbeda dari akun terdaftar. Hubungi Admin.');
+  if(bySub?.status==='aktif')return 'masuk';
+  if(bySub?.status==='nonaktif')return 'reaktivasi';
+  if(byEmail?.status==='aktif'&&!byEmail.google_sub)return 'verifikasi';
+  if(byEmail)throw Error('Akun terdaftar belum dapat mengajukan reaktivasi. Hubungi Admin.');
+  return 'pendaftaran';
+}
+function teksPemohon_(value,max,label,wajib){
+  const text=teksAkses_(value);
+  if((value!=null&&typeof value!=='string')||(wajib&&!text)||text.length>max||/^[=+@-]/.test(text)||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(text))throw Error(label+' tidak valid.');
+  return text;
+}
+function tandaTokenPemohon_(body,secret){
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature('PEMOHON-T2|'+body,secret,Utilities.Charset.UTF_8)).replace(/=+$/,'');
+}
+function terbitkanTokenPemohon_(identity,browserKey,configHash){
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  let jenis,cfg;
+  try{
+    cfg=konfigurasiPemohon_();
+    if(configHash!==hashAlurGoogleAkses_('permohonan',konfigurasiAkses_(),konfigurasiGoogleAkses_()))throw Error('Konfigurasi akses berubah. Mulai login baru.');
+    const dir=direktoriAkses_(bukuAkses_());
+    if([...kelompokTransaksiAkses_(null,dir.history).values()].some(r=>r.status_transaksi!=='SELESAI'))throw Error('Direktori sedang diperiksa. Coba lagi nanti.');
+    jenis=jenisIdentitasPemohon_(dir.pengguna.records,identity);
+  }finally{lock.releaseLock();}
+  if(jenis==='masuk'||jenis==='verifikasi')return {sukses:true,tujuan:'permohonan',lanjut:jenis};
+  const rawName=identity.nama.slice(0,100);
+  const nama=/^[=+@-]|[\x00-\x1f]/.test(rawName)?identity.email:rawName;
+  const exp=Date.now()+30*60*1000;
+  const body=Utilities.base64EncodeWebSafe(JSON.stringify({v:1,jenis,sub:identity.sub,email:identity.email,nama,exp,browser:hashAkses_(browserKey),konfigurasi:cfg.hash}),Utilities.Charset.UTF_8).replace(/=+$/,'');
+  return {sukses:true,tujuan:'permohonan',jenis,nama,email:identity.email,token_pemohon:body+'.'+tandaTokenPemohon_(body,cfg.secret),expires:exp};
+}
+function bacaTokenPemohon_(token,key,cfg){
+  const parts=typeof token==='string'&&token.length<=4500&&token.match(/^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{43})$/);
+  const error=()=>Error('Sesi permohonan tidak valid atau telah berakhir. Masuk kembali dengan Google.');
+  if(!parts||typeof key!=='string'||!/^[a-f0-9]{64}$/i.test(key))throw error();
+  const expected=tandaTokenPemohon_(parts[1],cfg.secret);
+  let beda=0;
+  for(let i=0;i<expected.length;i++)beda|=expected.charCodeAt(i)^parts[2].charCodeAt(i);
+  if(beda)throw error();
+  let data;
+  try{data=JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[1])).getDataAsString('UTF-8'));}catch(e){throw error();}
+  if(!data||data.v!==1||!['pendaftaran','reaktivasi'].includes(data.jenis)||!Number.isFinite(data.exp)||data.exp<=Date.now()||
+     data.konfigurasi!==cfg.hash||data.browser!==hashAkses_(key)||!/^[A-Za-z0-9_-]{1,255}$/.test(data.sub))throw error();
+  return data;
+}
+function permohonanAmanPemohon_(r){
+  return {id:r.id_permohonan,jenis:r.jenis,status:r.status,peran:r.peran_diminta,cakupan:r.cakupan_diminta,keterangan:r.keterangan,
+    versi:r.versi,sebelumnya:r.permohonan_sebelumnya,waktu:r.updated_at instanceof Date?r.updated_at.toISOString():String(r.updated_at)};
+}
+function statusAktifPemohon_(r){return ['menunggu_verifikasi','perlu_perbaikan'].includes(r.status);}
+function dataPermohonanPemohon_(book,sub){
+  return tabelAkses_(book,'Permohonan').records.map(r=>r.data).filter(r=>r.sub_pemohon===sub);
+}
+function kunciPemulihanPemohon_(cfg,sub){return 'PEMOHON-PENDING|'+cfg.id+'|'+hashAkses_(sub);}
+function lengkapkanPenulisanPemohon_(book,props,key,plan){
+  const writes=plan.rows.map(r=>siapkanBarisRencanaAkses_(book,r,false));
+  for(const write of writes)write();
+  props.deleteProperty(key);
+}
+function simpanPerubahanPemohon_(book,cfg,user,action,input){
+  const idRequest=teksAkses_(input.id_permintaan);
+  if(!/^[A-Za-z0-9_-]{16,100}$/.test(idRequest))throw Error('ID permintaan tidak valid.');
+  const props=PropertiesService.getScriptProperties(),key=kunciPemulihanPemohon_(cfg,user.sub);
+  const eventId='RPH-'+hashAkses_(serialAkses_([user.sub,idRequest]));
+  const signature=hashAkses_(serialAkses_([action,input]));
+  const pending=props.getProperty(key);
+  if(pending)lengkapkanPenulisanPemohon_(book,props,key,JSON.parse(pending));
+  const table=tabelAkses_(book,'Riwayat_Permohonan');
+  const events=table.records.filter(r=>r.data.id_event===eventId);
+  const rows=dataPermohonanPemohon_(book,user.sub);
+  if(events.length){
+    if(events.length!==1||events[0].data.catatan_internal!==signature)throw Error('ID permintaan sudah digunakan dengan data berbeda.');
+    const existing=rows.find(r=>r.id_permohonan===events[0].data.id_permohonan);
+    if(!existing)throw Error('Tanda terima permohonan belum lengkap.');
+    return {sukses:true,permohonan:permohonanAmanPemohon_(existing)};
+  }
+  if(table.sheet.getLastRow()>=10001)throw Error('Riwayat permohonan penuh. Hubungi Admin.');
+  const now=new Date();
+  const before=rows.find(r=>r.id_permohonan===teksAkses_(input.id));
+  const membuat=action==='kirimPermohonan'||action==='ajukanReaktivasi';
+  let after;
+  if(membuat){
+    if(user.jenis!==(action==='ajukanReaktivasi'?'reaktivasi':'pendaftaran'))throw Error('Jenis permohonan tidak tersedia untuk akun ini.');
+    if(rows.some(statusAktifPemohon_))throw Error('Masih ada satu permohonan aktif.');
+    if(rows.filter(r=>new Date(r.created_at).getTime()>now.getTime()-86400000).length>=3)throw Error('Batas tiga permohonan dalam 24 jam sudah tercapai.');
+    if(tabelAkses_(book,'Permohonan').sheet.getLastRow()>=10001)throw Error('Daftar permohonan penuh. Hubungi Admin.');
+    const sebelumnya=teksAkses_(input.sebelumnya);
+    if(sebelumnya&&!rows.some(r=>r.id_permohonan===sebelumnya&&r.status==='ditolak'))throw Error('Permohonan sebelumnya tidak tersedia.');
+    const directory=tabelAkses_(book,'Pengguna').records;
+    if(jenisIdentitasPemohon_(directory,user)!==user.jenis)throw Error('Status akun berubah. Masuk ulang dengan Google.');
+    const akun=directory.find(r=>r.data.google_sub===user.sub)?.data;
+    after={id_permohonan:'PMH-'+Utilities.getUuid(),jenis:user.jenis,status:'menunggu_verifikasi',
+      id_pengguna:akun?.id_pengguna||'',email_pemohon:user.email,nama_pemohon:user.nama,sub_pemohon:user.sub,
+      peran_diminta:akun?.peran||'',cakupan_diminta:'',keterangan:'',penangan:'',diambil_pada:'',
+      versi:1,permohonan_sebelumnya:sebelumnya,created_at:now,updated_at:now};
+  }else{
+    if(!before||before.jenis!==user.jenis||!Number.isInteger(input.versi)||before.versi!==input.versi)throw Error('Permohonan tidak ditemukan atau berubah. Muat ulang status.');
+    if(action==='batalkanPermohonan'&&(!statusAktifPemohon_(before)||teksAkses_(before.penangan)))throw Error('Permohonan tidak dapat dibatalkan setelah diambil Admin.');
+    if(action==='perbaikiPermohonan'&&before.status!=='perlu_perbaikan')throw Error('Permohonan ini tidak sedang menunggu perbaikan.');
+    after={...before,status:action==='batalkanPermohonan'?'dibatalkan':'menunggu_verifikasi',versi:before.versi+1,updated_at:now};
+  }
+  if(action!=='batalkanPermohonan'){
+    if(user.jenis==='pendaftaran'){
+      const role=teksAkses_(input.peran);
+      if(!['petugas_kelas','pengajar'].includes(role))throw Error('Pilih Petugas Kelas atau Pengajar.');
+      after.peran_diminta=role;
+      after.cakupan_diminta=teksPemohon_(input.cakupan,300,'Cakupan',true);
+    }
+    after.keterangan=teksPemohon_(input.keterangan,700,'Keterangan',false);
+  }
+  const event={id_event:eventId,id_permohonan:after.id_permohonan,aksi:action,status_sebelum:before?.status||'',
+    status_sesudah:after.status,oleh:user.email,waktu:now,catatan_pemohon:'',catatan_internal:signature};
+  const plan={rows:[{sheet:'Permohonan',id:after.id_permohonan,before:before||null,after},
+    {sheet:'Riwayat_Permohonan',id:eventId,before:null,after:event}]};
+  const raw=JSON.stringify(plan);
+  props.setProperty(key,raw);
+  if(props.getProperty(key)!==raw)throw Error('Penulisan permohonan belum dimulai. Silakan ulangi.');
+  lengkapkanPenulisanPemohon_(book,props,key,JSON.parse(raw));
+  return {sukses:true,permohonan:permohonanAmanPemohon_(after)};
+}
+function panggilPemohon(d){
+  d=d||{};
+  const action=teksAkses_(d.nama),input=d.data||{};
+  if(!['muatPermohonanSaya','kirimPermohonan','perbaikiPermohonan','batalkanPermohonan','ajukanReaktivasi'].includes(action)||
+     !input||typeof input!=='object'||Array.isArray(input)||JSON.stringify(input).length>2500)throw Error('Tindakan permohonan tidak tersedia.');
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const cfg=konfigurasiPemohon_(),user=bacaTokenPemohon_(d.token,d.browser_key,cfg),book=bukuAkses_();
+    if(action!=='muatPermohonanSaya')return simpanPerubahanPemohon_(book,cfg,user,action,input);
+    const props=PropertiesService.getScriptProperties(),key=kunciPemulihanPemohon_(cfg,user.sub),pending=props.getProperty(key);
+    if(pending)lengkapkanPenulisanPemohon_(book,props,key,JSON.parse(pending));
+    const own=dataPermohonanPemohon_(book,user.sub);
+    const active=own.find(statusAktifPemohon_);
+    const latest=own.slice(-20).reverse();
+    if(active&&!latest.includes(active))latest.push(active);
+    const ids=new Set(latest.map(r=>r.id_permohonan)),notes=new Map();
+    if(ids.size){
+      const events=tabelAkses_(book,'Riwayat_Permohonan').records;
+      for(const {data:r} of events)if(ids.has(r.id_permohonan)&&r.catatan_pemohon)notes.set(r.id_permohonan,r.catatan_pemohon);
+    }
+    return {sukses:true,jenis:user.jenis,nama:user.nama,email:user.email,
+      permohonan:latest.map(r=>({...permohonanAmanPemohon_(r),boleh_batal:statusAktifPemohon_(r)&&!teksAkses_(r.penangan),
+        catatan:notes.get(r.id_permohonan)||''}))};
+  }finally{lock.releaseLock();}
+}
+
+function keluaranPermohonanAkses_(callback){
+  konfigurasiPemohon_();
+  return HtmlService.createHtmlOutput(halamanPermohonanAkses_(callback))
+    .setTitle('Permohonan Akses Pelatihan').addMetaTag('viewport','width=device-width, initial-scale=1');
+}
+function halamanPermohonanAkses_(callback){
+  const config={callback:callback||null,base:callbackGoogleAkses_()};
+  const html=String.raw`<!doctype html><html lang="id"><head><base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Permohonan Akses Pelatihan</title>__STYLE__</head><body>
+<main class="proof">
+  <h1>Permohonan Akses Pelatihan</h1>
+  <p id="applicantStatus" class="notice" role="status" aria-live="polite">Masuk dengan Google untuk mengajukan atau memeriksa permohonan Anda.</p>
+  <div class="actions"><button class="primary" type="button" id="applicantGoogle">Siapkan Login Google</button><a id="continueGoogle" class="button primary" hidden rel="noreferrer">Lanjutkan ke Google</a><a id="backToLogin" class="button">Kembali ke halaman masuk</a></div>
+  <section id="applicantWork" class="card" hidden>
+    <h2>Permohonan saya</h2><p id="applicantAccount"></p><ul id="applicantList"></ul>
+    <form id="applicantForm" hidden>
+      <h3 id="applicationTitle">Permohonan baru</h3>
+      <div id="applicationScope">
+        <div class="field"><label for="requestedRole">Peran</label><select id="requestedRole"><option value="petugas_kelas">Petugas Kelas</option><option value="pengajar">Pengajar</option></select></div>
+        <div class="field"><label for="requestedScope">Program dan Jenjang yang diminta</label><input id="requestedScope" maxlength="300"></div>
+      </div>
+      <div class="field"><label for="applicationReason">Keterangan</label><textarea id="applicationReason" maxlength="700" rows="3"></textarea></div>
+      <button class="primary" type="submit" id="submitApplication">Kirim Permohonan</button>
+    </form>
+  </section>
+</main>
+<script>
+(function(){
+  'use strict';
+  const cfg=__CONFIG__,el=id=>document.getElementById(id),labels={menunggu_verifikasi:'Menunggu verifikasi',perlu_perbaikan:'Perlu perbaikan',disetujui:'Disetujui',ditolak:'Ditolak',dibatalkan:'Dibatalkan'};
+  let session=null,busy=false,editing=null,previous='',retry=null;
+  const rpc=(name,arg)=>new Promise((ok,bad)=>google.script.run.withSuccessHandler(ok).withFailureHandler(bad)[name](arg));
+  const api=(name,data)=>rpc('panggilPemohon',{nama:name,data,token:session.token_pemohon,browser_key:session.key});
+  function tell(text){el('applicantStatus').textContent=text;}
+  function toggle(value){
+    busy=value;
+    document.querySelectorAll('button').forEach(b=>b.disabled=value);
+  }
+  el('backToLogin').href=cfg.base+'?page=masuk';
+  el('applicantGoogle').addEventListener('click',async()=>{
+    if(busy)return;
+    toggle(true);el('continueGoogle').hidden=true;
+    try{
+      const r=await rpc('mulaiPermohonanAksesPanitia');
+      sessionStorage.setItem('AKSES-GOOGLE|'+r.state,r.browser_key);
+      el('continueGoogle').href=r.url;el('continueGoogle').hidden=false;
+      tell('Klik Lanjutkan ke Google dan tetap gunakan tab ini.');
+    }catch(e){tell(e.message||'Login belum dapat disiapkan.');}finally{toggle(false);}
+  });
+  function button(parent,label,onClick){
+    const b=document.createElement('button');b.type='button';b.textContent=label;
+    b.addEventListener('click',onClick);parent.append(b);
+  }
+  function form(row,prior){
+    editing=row;previous=prior||'';retry=null;
+    el('applicationTitle').textContent=row?'Perbaiki permohonan':session.jenis==='reaktivasi'?'Ajukan reaktivasi':'Permohonan baru';
+    el('applicationScope').hidden=session.jenis==='reaktivasi';
+    el('requestedScope').required=session.jenis==='pendaftaran';
+    el('requestedRole').value=row?.peran||'petugas_kelas';
+    el('requestedScope').value=row?.cakupan||'';
+    el('applicationReason').value=row?.keterangan||'';
+    el('applicantForm').hidden=false;
+  }
+  async function refresh(){
+    const r=await api('muatPermohonanSaya');
+    const list=el('applicantList'),active=r.permohonan.find(p=>['menunggu_verifikasi','perlu_perbaikan'].includes(p.status));
+    list.replaceChildren();el('applicantWork').hidden=false;
+    el('applicantAccount').textContent=r.nama+' ('+r.email+')';
+    el('applicantForm').hidden=Boolean(active);
+    if(!active)form(null,'');
+    for(const p of r.permohonan){
+      const li=document.createElement('li'),desc=document.createElement('p');
+      desc.textContent=(p.jenis==='reaktivasi'?'Reaktivasi':p.peran==='pengajar'?'Pengajar':'Petugas Kelas')+' · '+(labels[p.status]||p.status);
+      li.append(desc);
+      if(p.cakupan){const scope=document.createElement('p');scope.textContent=p.cakupan;li.append(scope);}
+      if(p.catatan){const note=document.createElement('p');note.textContent=p.catatan;li.append(note);}
+      if(p.jenis===session.jenis&&p.status==='perlu_perbaikan')button(li,'Perbaiki',()=>form(p,''));
+      if(p.jenis===session.jenis&&p.boleh_batal)button(li,'Batalkan',()=>{
+        if(confirm('Batalkan permohonan ini?'))send('batalkanPermohonan',{id:p.id,versi:p.versi});
+      });
+      if(!active&&p.jenis===session.jenis&&p.status==='ditolak')button(li,'Ajukan kembali',()=>form(null,p.id));
+      list.append(li);
+    }
+  }
+  async function send(name,data){
+    if(busy||!session)return;
+    toggle(true);
+    const key=JSON.stringify([name,data]);
+    if(!retry||retry.key!==key)retry={key,id:crypto.randomUUID()};
+    try{
+      await api(name,{...data,id_permintaan:retry.id});await refresh();retry=null;
+      tell('Status permohonan telah diperbarui.');
+    }catch(e){tell(e.message||'Perubahan belum terkonfirmasi. Coba lagi.');}finally{toggle(false);}
+  }
+  el('applicantForm').addEventListener('submit',e=>{
+    e.preventDefault();
+    const name=editing?'perbaikiPermohonan':session.jenis==='reaktivasi'?'ajukanReaktivasi':'kirimPermohonan';
+    send(name,{id:editing?.id,versi:editing?.versi,sebelumnya:previous,peran:el('requestedRole').value,
+      cakupan:el('requestedScope').value,keterangan:el('applicationReason').value});
+  });
+  async function complete(){
+    if(!cfg.callback)return;
+    const cb=cfg.callback,keyName='AKSES-GOOGLE|'+cb.state;
+    toggle(true);
+    try{
+      try{google.script.history.replace({}, {page:'ajukan-akses'}, '');}catch(ignored){}
+      const key=sessionStorage.getItem(keyName);
+      if(cb.error||!key)throw Error('Login Google belum selesai. Mulai lagi dari tab ini.');
+      const r=await rpc('selesaikanCallbackLoginPanitia',{state:cb.state,code:cb.code,browser_key:key});
+      if(r.lanjut==='masuk'||r.lanjut==='verifikasi'){
+        tell(r.lanjut==='verifikasi'?'Akun Anda sudah terdaftar. Kembali ke halaman masuk dan pilih Verifikasi Akun.':'Akun Anda sudah aktif. Kembali ke halaman masuk.');
+        return;
+      }
+      if(!r.token_pemohon)throw Error('Sesi permohonan belum tersedia.');
+      session={...r,key};await refresh();el('applicantGoogle').hidden=true;
+      tell('Anda dapat memeriksa dan mengelola permohonan Anda selama sesi ini.');
+    }catch(e){tell(e.message||'Verifikasi Google belum berhasil.');}
+    finally{try{sessionStorage.removeItem(keyName);}catch(ignored){}toggle(false);}
+  }
+  complete();
+}());
+</script></body></html>`;
+  return html.replace('__STYLE__',gayaHalamanAkses_()).replace('__CONFIG__',()=>jsonHalamanAkses_(config));
+}
+
 function keluaranHalamanAkses_(parameters){
+  if(teksAkses_(parameters.page)==='ajukan-akses')return keluaranPermohonanAkses_();
   if(teksAkses_(parameters.page)==='masuk'){
     if(!aplikasiPanitiaAktif_())throw Error('Login aplikasi belum diaktifkan pemilik.');
     return keluaranAplikasiPanitia_('Beranda','Masuk Monitoring Pelatihan');
@@ -320,6 +614,7 @@ function keluaranHalamanAkses_(parameters){
   if(/^AKS-[a-f0-9]{64}$/i.test(teksAkses_(parameters.state))&&(parameters.code||parameters.error)){
     const callback={state:teksAkses_(parameters.state),code:teksAkses_(parameters.code),error:Boolean(parameters.error)};
     const tujuan=tujuanCallbackAkses_(callback.state);
+    if(tujuan==='permohonan')return keluaranPermohonanAkses_(callback);
     if(['aplikasi','verifikasi_akun'].includes(tujuan)&&aplikasiPanitiaAktif_()){if(tujuan==='verifikasi_akun')callback.verifikasi_akun=true;return keluaranAplikasiPanitia_('Beranda',tujuan==='verifikasi_akun'?'Verifikasi Akun':'Beranda Pelatihan',callback);}
     return HtmlService.createHtmlOutput(halamanUjiLoginAkses_(callback)).setTitle('Diagnostik Identitas Panitia').addMetaTag('viewport','width=device-width, initial-scale=1');
   }
@@ -946,7 +1241,8 @@ function keluaranAplikasiPanitia_(name,title,callback){
  if(typeof skripEvaluasiPengajar_!=='function')throw Error('Paket Pengajar belum lengkap. Tambahkan Script Evaluasi.gs dan pasang seluruh file paket sebelum memperbarui deployment.');
  if(!['Beranda','Index','Pengelolaan','Peserta','Profil','ManajemenAkses'].includes(name))throw Error('Halaman aplikasi tidak tersedia.');
  const source=name==='ManajemenAkses'?halamanAplikasiManajemenAkses_():HtmlService.createHtmlOutputFromFile(name).getContent();
- const html=source.replace(/google\.script\.run/g,'window.pelatihanRun').replace(/<head>/i,'<head>'+bridgeAplikasiPanitia_({page:name,base:callbackGoogleAkses_(),storage_key:kunciBrowserSesiAkses_(),callback:callback||null}));
+ let pengajuanAkses=false;try{konfigurasiPemohon_();pengajuanAkses=true;}catch(ignored){}
+ const html=source.replace(/google\.script\.run/g,'window.pelatihanRun').replace(/<head>/i,'<head>'+bridgeAplikasiPanitia_({page:name,base:callbackGoogleAkses_(),storage_key:kunciBrowserSesiAkses_(),callback:callback||null,pengajuanAkses}));
  return HtmlService.createHtmlOutput(html).setTitle(title).addMetaTag('viewport','width=device-width, initial-scale=1');
 }
 function bridgeAplikasiPanitia_(config){return String.raw`<style id="panitia-access-style">
@@ -979,7 +1275,7 @@ html[data-panitia-locked] body>:not(#panitiaAuth):not(script):not(style){display
 #panitiaAuth .google-mark{display:grid;place-items:center;background:white;border-radius:5px;width:27px;height:27px;flex:none}#panitiaAuth .google-mark svg{display:block;width:18px;height:18px}
 #panitiaAuth .login-account-note{font-size:11px;line-height:1.65;margin-top:12px;text-align:center}
 #panitiaAuth .login-verification{margin-top:27px}
-#panitiaAuth #panitiaVerify{background:white;color:#203960;border-color:#d6dfec}#panitiaAuth #panitiaVerify:hover{background:#f3f6fa}
+#panitiaAuth :is(#panitiaVerify,#panitiaApply){background:white;color:#203960;border-color:#d6dfec}#panitiaAuth :is(#panitiaVerify,#panitiaApply):hover{background:#f3f6fa}
 #panitiaAuth #panitiaVerificationHelp{font-size:11px;margin-top:12px;line-height:1.7;text-align:center}
 #panitiaAuth .login-session-note{font-size:11px;line-height:1.7;margin-top:18px;text-align:center}
 #panitiaAuth .login-help{margin:25px 0 0;border:0;border-top:1px solid #e8edf4;border-radius:0;padding:22px 0 0;background:transparent}
@@ -1196,6 +1492,11 @@ async function boot(){
  const a=el('div');a.id='panitiaAuth';a.dataset.authState='checking';const panel=el('section');panel.id='panitiaAuthPanel';panel.setAttribute('aria-labelledby','panitiaAuthTitle');
  panel.innerHTML='<div class="login-hero" aria-labelledby="panitiaWelcomeTitle"><img id="panitiaLoginPhoto" class="login-photo" alt="" decoding="async" hidden><div class="login-brand"><img class="login-logo" src="data:image/png;base64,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" alt="Logo Komdigi" width="80" height="80"><div>Pusat Pengembangan Aparatur Komdigi<small>Kementerian Komunikasi dan Digital Republik Indonesia</small></div></div><div class="login-hero-body"><h2 id="panitiaWelcomeTitle">Satu tempat untuk<br>memantau pelatihan.</h2><p>Dari pelaksanaan sesi hingga hasil evaluasi, kelola informasi pelatihan dengan lebih tertata.</p><div class="login-features" aria-label="Cakupan aplikasi"><span>Program &amp; sesi</span><span>Presensi</span><span>Evaluasi &amp; laporan</span></div></div><p class="login-caption">Mendukung pengelolaan pengembangan kompetensi aparatur.</p></div><div class="login-access"><div class="login-content"><p class="login-eyebrow">Akses Aplikasi</p><div id="panitiaLoading" aria-hidden="true"></div><h1 id="panitiaAuthTitle"></h1><p id="panitiaAuthMessage" role="status" aria-live="polite"></p><div id="panitiaSkeleton" aria-hidden="true"><span></span><span></span><span></span></div><div class="panitia-auth-actions"><a id="panitiaLogin" target="_top" hidden><span class="google-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.17 7.09-10.32 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.87 23.87 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span><span id="panitiaLoginText">Masuk dengan Google</span></a><a id="panitiaRetry" target="_top" hidden>Coba Lagi</a><a id="panitiaHome" target="_top" hidden>Kembali ke Beranda</a></div><div class="login-extra"><p id="panitiaLoginAccountNote" class="login-account-note">Gunakan akun yang telah didaftarkan oleh Admin Pelatihan.</p><div id="panitiaAccountVerification" class="login-verification"><a id="panitiaVerify" target="_top" aria-disabled="true"><span id="panitiaVerifyText">Verifikasi Akun</span></a><p id="panitiaVerificationHelp">Untuk akun Google yang sudah didaftarkan Admin. Setelah verifikasi, kembali ke halaman ini untuk masuk.</p></div><p class="login-session-note">Sesi berlaku hingga 4 jam sejak login.</p><details class="login-help"><summary>Akun belum terdaftar?</summary><p>Hubungi Admin Pelatihan instansi untuk mendaftarkan akun Google atau menyesuaikan penugasan Anda.</p></details><p class="login-roles">Admin Pelatihan · Petugas Kelas · Pengajar</p></div></div></div>';a.append(panel);document.body.append(a);
  const login=document.getElementById('panitiaLogin');login.href=cfg.base+'?page=masuk';login.addEventListener('click',e=>{if(!preparedLogin||preparedLogin.expires<=Date.now()){e.preventDefault();if(preparedLogin){sessionStorage.removeItem('AKSES-GOOGLE|'+preparedLogin.state);prepareGoogleLogin();}}});
+ if(cfg.pengajuanAkses){
+   const apply=document.createElement('a');apply.href=cfg.base+'?page=ajukan-akses';apply.target='_top';
+   apply.className=document.getElementById('panitiaVerify').className;apply.id='panitiaApply';apply.textContent='Ajukan Akses';
+   document.getElementById('panitiaVerify').insertAdjacentElement('afterend',apply);
+ }
  const verify=document.getElementById('panitiaVerify');verify.addEventListener('click',e=>{if(!preparedVerification||preparedVerification.expires<=Date.now()){e.preventDefault();if(preparedVerification){sessionStorage.removeItem('AKSES-GOOGLE|'+preparedVerification.state);preparedVerification=null;}if(verify.getAttribute('aria-disabled')!=='true')prepareAccountVerification();else if(document.getElementById('panitiaVerifyText').textContent==='Verifikasi Akun')prepareAccountVerification();}});
  const retry=document.getElementById('panitiaRetry');document.getElementById('panitiaHome').href=cfg.base;retryAddress(retry);authView('checking','Sebentar, halaman sedang disiapkan.');
  try{
