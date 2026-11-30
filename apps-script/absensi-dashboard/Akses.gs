@@ -685,10 +685,28 @@ function halamanManajemenAkses_(){return String.raw`<!doctype html><html lang="i
   <select id="applicationReviewStatus"><option value="aktif">Permohonan aktif</option><option value="selesai">30 permohonan terakhir yang selesai</option></select></div>
   <div class="scroll"><table><thead><tr><th>Pemohon</th><th>Permohonan</th><th>Status</th><th>Tindakan</th></tr></thead><tbody id="applicationReviews"></tbody></table></div>
 </section>
-<section class="card" id="applicationEmailsCard" hidden><h2>Notifikasi Email Permohonan</h2>
+<section class="card" id="applicationEmailsCard" hidden><h2>Pengiriman Notifikasi Email</h2>
   <p id="applicationEmailStatus" class="muted"></p>
   <button type="button" id="sendApplicationEmails">Kirim notifikasi tertunda</button>
 </section>
+<section class="card" id="operationsCard">
+  <h2>Operasional</h2>
+  <div class="field"><label for="operationsView">Catatan</label>
+    <select id="operationsView"><option value="audit">Audit Log</option><option value="errors">Log Kesalahan</option><option value="mail">Antrean Email</option></select>
+  </div>
+  <div class="field"><label for="operationsSource">Sumber atau status</label><select id="operationsSource"></select></div>
+  <div class="field"><label for="operationsSearch">Cari tindakan, target, atau pelaku</label><input id="operationsSearch" type="search" maxlength="120"></div>
+  <div class="actions"><button id="operationsLoad" type="button">Muat Catatan</button>
+    <button id="operationsPrev" type="button" disabled>Sebelumnya</button><button id="operationsNext" type="button" disabled>Berikutnya</button>
+  </div>
+  <p id="operationsStatus" role="status" class="muted"></p>
+  <div class="scroll"><table><thead><tr><th>Waktu Jakarta</th><th>Sumber</th><th>Tindakan</th><th>Target</th><th>Pelaku</th><th>Status</th></tr></thead><tbody id="operationsRows"></tbody></table></div>
+</section>
+<dialog id="googleSubjectDialog" aria-labelledby="googleSubjectTitle">
+  <form method="dialog"><h2 id="googleSubjectTitle">Google Subject ID</h2>
+  <label for="googleSubjectValue">Google Subject ID akun</label><input id="googleSubjectValue" readonly>
+  <button type="submit">Tutup</button></form>
+</dialog>
 <section class="card"><h2>Daftar Akun</h2><div class="field"><label for="userSearch">Cari nama atau email</label><input id="userSearch" type="search"></div><div class="scroll"><table><thead><tr><th>Panitia</th><th>Peran</th><th>Status</th><th>Google</th><th>Tindakan</th></tr></thead><tbody id="users"></tbody></table></div><div class="pager"><span id="pageInfo"></span><div class="actions"><button id="prevUsers" type="button">Sebelumnya</button><button id="nextUsers" type="button">Berikutnya</button></div></div></section>
 <section class="card" id="extraRolesCard" hidden>
   <h2>Peran Tambahan</h2><p class="muted" id="extraRolesUser"></p>
@@ -712,6 +730,18 @@ function renderUsers(){const list=filteredUsers();userPage=Math.min(userPage,Mat
 if(data.fondasi?.siap){
   const roles=el('button','Peran tambahan');roles.type='button';
   roles.addEventListener('click',()=>openExtraRoles(u));action.append(roles);
+}
+if(data.fondasi?.siap&&data.pengguna.find(a=>a.id===data.fondasi.utama)?.email===data.pemilik){
+  const subject=el('button','Google Subject ID');subject.type='button';
+  subject.addEventListener('click',async()=>{
+    subject.disabled=true;
+    try{
+      const result=await rpc('lihatGoogleSubjectIdT6',u.id);
+      const input=$('googleSubjectValue');input.value=result.subject||'Akun belum tertaut Google';
+      $('googleSubjectDialog').showModal();input.focus();
+    }catch(e){message(e.message,true);}finally{subject.disabled=false;}
+  });
+  action.append(subject);
 }
 const extras=(u.peran_tersedia||[]).filter(p=>p!==u.peran).map(role).join(', ');
 tr.append(name,cell(role(u.peran),extras),cell(u.status),cell(u.google_terhubung?'Terhubung':'Belum diuji'),action);$('users').append(tr);});if(!list.length){const tr=el('tr'),c=cell('Tidak ada akun yang cocok.');c.colSpan=5;tr.append(c);$('users').append(tr);}$('pageInfo').textContent=list.length+' akun · halaman '+(userPage+1);disabled();}
@@ -804,8 +834,63 @@ function renderPermohonan(){
 }
 $('applicationReviewStatus').addEventListener('change',renderPermohonan);
 $('sendApplicationEmails').addEventListener('click',()=>{
-  if(confirm('Kirim hingga 20 pemberitahuan keputusan ke email pemohon?'))run('kirimNotifikasiPermohonanAksesPanitia');
+  if(confirm('Kirim hingga 20 pemberitahuan dari antrean?'))run('kirimNotifikasiPermohonanAksesPanitia');
 });
+let operationsPage=0,operationsBusy=false;
+const auditSources=['Riwayat_Akses','Riwayat_Validasi','Pengajar_Sesi','Riwayat_Permohonan','Audit_Aplikasi'];
+const operationsConfig={
+  audit:{rpc:'lihatAuditLogT6',sources:auditSources},
+  errors:{rpc:'lihatLogKesalahanT6',sources:['aplikasi','layanan','kuota']},
+  mail:{rpc:'lihatAntrianEmailT6',sources:['menunggu','mengirim','terkirim','perlu_diperiksa']}
+};
+function resetOperations(){
+  const cfg=operationsConfig[$('operationsView').value];
+  options($('operationsSource'),'Semua',cfg.sources.map(id=>({id,label:id.replace(/_/g,' ')})));
+  $('operationsRows').replaceChildren();$('operationsStatus').textContent='';
+  $('operationsPrev').disabled=$('operationsNext').disabled=true;
+}
+async function loadOperations(page){
+  if(operationsBusy)return;
+  const view=$('operationsView').value,source=$('operationsSource').value;
+  const cfg=operationsConfig[view],status=$('operationsStatus'),body=$('operationsRows');
+  operationsBusy=true;
+  status.textContent='Memuat catatan…';
+  $('operationsLoad').disabled=$('operationsPrev').disabled=$('operationsNext').disabled=true;
+  try{
+    const data=await rpc(cfg.rpc,{sumber:source,cari:$('operationsSearch').value,halaman:page});
+    if(view!==$('operationsView').value||source!==$('operationsSource').value)return;
+    operationsPage=data.halaman;body.replaceChildren();
+    status.textContent=data.total?data.total+' catatan · halaman '+(operationsPage+1):'Tidak ada catatan.';
+    for(const entry of data.baris){
+      const row=el('tr'),state=cell(entry.status);
+      if(entry.boleh_ulang){
+        const retry=el('button','Kirim ulang');retry.type='button';
+        retry.addEventListener('click',async()=>{
+          if(!confirm('Masukkan email kembali ke antrean? Penerima mungkin sudah menerima percobaan sebelumnya.'))return;
+          retry.disabled=true;
+          try{await rpc('kirimUlangEmailT6',{id:entry.target,konfirmasi:true});await loadOperations(operationsPage);}
+          catch(e){status.textContent=e.message;}finally{retry.disabled=false;}
+        });
+        state.append(retry);
+      }
+      const date=entry.waktu?new Date(entry.waktu).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'';
+      row.append(cell(date),cell(entry.sumber),cell(entry.aksi,entry.ringkasan),cell(entry.target),cell(entry.oleh),state);body.append(row);
+    }
+    $('operationsPrev').disabled=operationsPage===0;
+    $('operationsNext').disabled=(operationsPage+1)*30>=data.total;
+  }catch(e){body.replaceChildren();status.textContent=e.message||'Catatan belum dapat dimuat.';}
+  finally{operationsBusy=false;$('operationsLoad').disabled=false;}
+}
+$('operationsView').addEventListener('change',resetOperations);
+$('operationsSource').addEventListener('change',()=>{
+  $('operationsRows').replaceChildren();$('operationsStatus').textContent='';
+  $('operationsPrev').disabled=$('operationsNext').disabled=true;
+});
+$('operationsLoad').addEventListener('click',()=>loadOperations(0));
+$('operationsPrev').addEventListener('click',()=>loadOperations(operationsPage-1));
+$('operationsNext').addEventListener('click',()=>loadOperations(operationsPage+1));
+$('googleSubjectDialog').addEventListener('close',()=>$('googleSubjectValue').value='');
+resetOperations();
 let headRequest=null;
 function renderFoundation(){
   const f=data.fondasi;
@@ -991,44 +1076,7 @@ function tanganiPermohonanAksesPanitia(d){
 
 function kirimNotifikasiPermohonanAksesPanitia(){
   if(konteksSesiPanitia_)throw Error('Gunakan panel pemilik pada spreadsheet.');
-  wajibPemilikAsliAkses_();
-  const lock=LockService.getScriptLock();lock.waitLock(30000);
-  try{
-    const book=bukuAkses_(),url=callbackGoogleAkses_();
-    if(!url)throw Error('URL aplikasi belum tersedia.');
-    if(transaksiPermohonanTertunda_(book))throw Error('Pulihkan transaksi akses sebelum mengirim email.');
-    const group=tabelAkses_(book,'Antrian_Email');
-    const messages={
-      permohonan_perlu_perbaikan:'Admin meminta perbaikan pada permohonan akses Anda.',
-      permohonan_ditolak:'Permohonan akses Anda telah ditolak.',
-      permohonan_disetujui:'Permohonan akses Anda telah disetujui. Akun Anda sudah aktif.'
-    };
-    const pending=group.records.filter(({data:r})=>r.status==='menunggu'&&Object.prototype.hasOwnProperty.call(messages,r.jenis));
-    if(!pending.length)return {sukses:true,pesan:'Tidak ada notifikasi email yang menunggu.'};
-    const limit=Math.min(20,MailApp.getRemainingDailyQuota());
-    if(limit<1)throw Error('Kuota email harian telah habis.');
-    let sent=0,uncertain=0;
-    for(const {data:before} of pending.slice(0,limit)){
-      const penerima=emailAkses_(before.penerima);
-      const update=(old,status,kesalahan='')=>{
-        const after={...old,status,kesalahan,updated_at:new Date(),
-          percobaan:status==='mengirim'?old.percobaan+1:old.percobaan};
-        siapkanBarisRencanaAkses_(book,{sheet:'Antrian_Email',id:old.id_email,before:old,after},false)();
-        return after;
-      };
-      const sending=update(before,'mengirim');
-      try{
-        MailApp.sendEmail(penerima,before.subjek,messages[before.jenis]+'\n\nPeriksa status di '+url+'?page=ajukan-akses');
-      }catch(e){
-        update(sending,'perlu_diperiksa','Pengiriman belum terkonfirmasi.');
-        uncertain++;
-        continue;
-      }
-      update(sending,'terkirim');
-      sent++;
-    }
-    return {sukses:true,pesan:sent+' email terkirim. '+uncertain+' pengiriman perlu diperiksa. '+Math.max(0,pending.length-limit)+' masih menunggu.'};
-  }finally{lock.releaseLock();}
+  return prosesEmailT6_(wajibPemilikAsliAkses_());
 }
 
 function muatManajemenAksesPanitia(){
@@ -1312,6 +1360,7 @@ function fungsiAplikasiPanitia_(){return {
  muatBobotNilaiAkhirIndex,simpanBobotNilaiAkhirIndex,hitungJPSesiIndex,simpanValidasiPerilakuIndex,simpanAturanPerilakuProgramIndex,muatKelolaProgramIndex,tambahProgramIndex,tambahSesiIndex:tambahSesiPengajar_,tambahJenjangProgramIndex,
  pulihkanPembuatanSesiIndex,pratinjauImporPesertaIndex,cariPesertaLamaIndex,imporPesertaProgramIndex,pulihkanImporPesertaIndex,periksaDataIndex,muatEditDataIndex,simpanEditDataIndex,pulihkanEditDataIndex,tambahIndikatorIndex,muatRingkasanPesertaIndex,
  pratinjauHapusDataIndex,hapusDataIndex,muatPenghapusanTertundaIndex,lanjutkanPenghapusanIndex,muatMasterPesertaHapusIndex,muatPratinjauLaporanProgram,buatPDFLaporanProgram,otorisasiLaporanProgram,
+ lihatAuditLogT6,lihatLogKesalahanT6,lihatGoogleSubjectIdT6,lihatAntrianEmailT6,kirimUlangEmailT6,eksporPesertaT6,catatEksporStatistikT6,
  ubahStatusOperasionalT5,muatKoreksiPesertaT5,ajukanKoreksiPesertaT5,daftarKoreksiPesertaT5,putuskanKoreksiPesertaT5,
  gantiPeranAktif,aturPeranTambahanPanitia,muatManajemenAksesPanitia,tanganiPermohonanAksesPanitia,simpanPenggunaPanitia,simpanPenugasanPanitia,pulihkanTransaksiAksesPanitia,alihkanAdminUtamaPanitia,
  muatEvaluasiPanitiaSesi:muatEvaluasiPanitiaSesi_,simpanEvaluasiPanitiaSesi:simpanEvaluasiPanitiaSesi_,muatEvaluasiPengajarSesi:muatEvaluasiPengajarSesi_,simpanEvaluasiPengajarSesi:simpanEvaluasiPengajarSesi_,muatStatusRekapPenilaian:muatStatusRekapPenilaian_,perbaruiRekapPenilaian:perbaruiRekapPenilaian_,muatKelolaPengajar:muatKelolaPengajar_,tetapkanPengajarSesi:tetapkanPengajarSesi_,muatEvaluasiPesertaSesi:muatEvaluasiPesertaSesi_,simpanEvaluasiPesertaSesi:simpanEvaluasiPesertaSesi_,
@@ -1320,9 +1369,9 @@ function fungsiAplikasiPanitia_(){return {
 };}
 function periksaIzinFungsiPanitia_(name,args){
   if(!konteksSesiPanitia_||!['admin_pelatihan','petugas_kelas','pengajar'].includes(konteksSesiPanitia_.peran))throw Error('AKSES_DITOLAK: Peran tidak tersedia.');
-  if(name==='gantiPeranAktif')return;
+  if(name==='gantiPeranAktif'||name==='catatEksporStatistikT6')return;
   if(pengajarDalamKonteksAkses_()){
-    const allowed=['muatAwalIndex','muatBerandaIndex','muatKehadiranIndex','muatDaftarIzinIndex','muatCatatanPerilakuIndex','muatRekapJPProgramIndex','muatNilaiPerilakuProgramIndex','muatPesertaProgramIndex','muatProfilPesertaIndex','muatJenjangProgramIndex','muatEvaluasiPesertaSesi','simpanEvaluasiPesertaSesi'];
+    const allowed=['muatAwalIndex','muatBerandaIndex','muatKehadiranIndex','muatDaftarIzinIndex','muatCatatanPerilakuIndex','muatRekapJPProgramIndex','muatNilaiPerilakuProgramIndex','muatPesertaProgramIndex','muatProfilPesertaIndex','muatJenjangProgramIndex','catatEksporStatistikT6','muatEvaluasiPesertaSesi','simpanEvaluasiPesertaSesi'];
     if(!allowed.includes(name))throw Error('AKSES_DITOLAK: Tindakan ini tidak tersedia bagi Pengajar.');
     if(name==='simpanEvaluasiPesertaSesi'){wajibSesiTargetAkses_((args[0]||{}).id_sesi);return;}
   }
@@ -1336,6 +1385,10 @@ function periksaIzinFungsiPanitia_(name,args){
     if(name==='muatPesertaProgramIndex'&&teksAkses_(args[3]))wajibJenjangTargetAkses_({id_program:args[0],id_jenjang:args[3]});return;
   }
   const d=args[0]||{};
+  if(name==='eksporPesertaT6'){
+    if(!teksAkses_(d.program)||!teksAkses_(d.jenjang))throw Error('AKSES_DITOLAK: Pilih Program dan Jenjang penugasan.');
+    wajibJenjangTargetAkses_({id_program:d.program,id_jenjang:d.jenjang});return;
+  }
   if(name==='pratinjauImporPesertaIndex'||name==='cariPesertaLamaIndex'||name==='imporPesertaProgramIndex'){
     const [program,jenjang]=name==='pratinjauImporPesertaIndex'?[args[0],args[2]]:
       name==='cariPesertaLamaIndex'?[args[1],args[2]]:[d.id_program,d.id_jenjang];
@@ -1375,7 +1428,7 @@ function panggilAplikasiPanitia(d){
   try{
     return denganHandleMemo_(()=>denganBacaanPermintaan_(pembacaanRinganAkses_(name),()=>{const context=bacaSesiPanitia_(d.token,false,true);selesaiAuth=Date.now();if(d.peran!==undefined&&d.peran!==context.peran)throw Error('PERAN_BERUBAH: Muat ulang halaman.');context.token=d.token;context.method=name;context.args=d.args;konteksSesiPanitia_=context;
     try{periksaIzinFungsiPanitia_(name,d.args);return functions[name].apply(null,d.args);}finally{konteksSesiPanitia_=null;}}));
-  }catch(e){status='galat';throw e;}
+  }catch(e){status='galat';logKesalahanOperasional_(name,e);throw e;}
   finally{try{catatWaktuPanggilan_(name,mulai,selesaiAuth,status);}finally{tahapWaktu_=null;}}
 }
 /** Fixed, read-only dashboard group. Never accept mutation names or arbitrary payloads. */
@@ -1395,11 +1448,11 @@ function panggilBacaanDashboardPanitia(d){
    try{return {sukses:true,hasil:calls.map(p=>{
     konteksSesiPanitia_=Object.assign({},context,{token:d.token,method:p.nama,args:p.args});const t=Date.now();
     try{periksaIzinFungsiPanitia_(p.nama,p.args);return {sukses:true,data:functions[p.nama].apply(null,p.args)};}
-    catch(e){if(/SESI_BERAKHIR|SESI_DIPERLUKAN|AKSES_DITAHAN/.test(e.message||''))throw e;return {sukses:false,pesan:e.message||'Data belum dapat dimuat.'};}
+    catch(e){logKesalahanOperasional_(p.nama,e);if(/SESI_BERAKHIR|SESI_DIPERLUKAN|AKSES_DITAHAN/.test(e.message||''))throw e;return {sukses:false,pesan:e.message||'Data belum dapat dimuat.'};}
     finally{rincian.push({rpc:p.nama,ms:Date.now()-t});}
    })};}finally{konteksSesiPanitia_=null;}
   }));
- }catch(e){status='galat';throw e;}
+ }catch(e){status='galat';logKesalahanOperasional_('panggilBacaanDashboardPanitia',e);throw e;}
  finally{try{catatWaktuPanggilan_('kelompok',mulai,selesaiAuth,status,rincian);}finally{tahapWaktu_=null;}}
 }
 function periksaUlangSesiPanitia_(){if(!konteksSesiPanitia_)return;if(bacaanPermintaanAkses_)bacaanPermintaanAkses_={nilai:new Map(),rumus:new Map()};const old=konteksSesiPanitia_,current=ukurTahap_('periksa_ulang',()=>{if(cacheKonteksAktif_()){const cepat=bacaSesiPanitiaCepat_(old.token,true);if(cepat)return cepat;}return bacaSesiPanitia_(old.token,true);});if(old.peran!==undefined&&current.peran!==old.peran)throw Error('PERAN_BERUBAH: Muat ulang halaman.');konteksSesiPanitia_=Object.assign(current,{token:old.token,method:old.method,args:old.args,verifikasi_id:old.verifikasi_id});periksaIzinFungsiPanitia_(old.method,old.args);}
@@ -1676,6 +1729,7 @@ function halamanAplikasiManajemenAkses_(){
 }
 function keluaranAplikasiPanitia_(name,title,callback){
  if(!aplikasiPanitiaAktif_())return null;
+ if(typeof eksporPesertaT6!=='function')throw Error('Paket T6 belum lengkap. Tambahkan Operasional.gs dari branch yang sama.');
  if(typeof bangunNilaiAkhir_!=='function')throw Error('Paket nilai akhir belum lengkap. Tambahkan Script NilaiAkhir.gs dan ganti seluruh file paket sebelum memperbarui deployment.');
  if(typeof statusPresensiManual_!=='function')throw Error('Paket presensi manual belum lengkap. Tambahkan Script PresensiManual.gs dan pasang seluruh file paket sebelum memperbarui deployment.');
  if(typeof skripEvaluasiPengajar_!=='function')throw Error('Paket Pengajar belum lengkap. Tambahkan Script Evaluasi.gs dan pasang seluruh file paket sebelum memperbarui deployment.');

@@ -17,7 +17,7 @@ function fixture(){
  return {...h,note,recap,stats,rule};
 }
 function csv(recap,score,rule){
- const html=fs.readFileSync(new URL('../Index.html',import.meta.url),'utf8'),source=html.slice(html.indexOf('      function csvRecapCell('),html.indexOf('      function unduhRekap('));
+ const html=fs.readFileSync(new URL('../Index.html',import.meta.url),'utf8'),source=html.slice(html.indexOf('      function csvRecapCell('),html.indexOf('      async function unduhRekap('));
  const c={recapRows:recap.peserta,recapProgram:'PRG001',recapScores:new Map(score.map(p=>[p.id_keikutsertaan,p])),recapRule:rule,recapAt:'2026-11-01T01:00:00.000Z'};vm.createContext(c);vm.runInContext(source,c);return c.buatCSVRekap();
 }
 function records(text){return text.replace(/^\uFEFF/,'').split('\r\n').map(line=>[...line.matchAll(/"((?:[^"]|"")*)"(?:,|$)/g)].map(m=>m[1].replace(/""/g,'"')));}

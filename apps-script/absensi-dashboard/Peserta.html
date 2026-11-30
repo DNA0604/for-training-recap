@@ -978,6 +978,8 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
                   Pilih program untuk melihat peserta.
                 </p>
               </div>
+              <button id="exportParticipantCSV" type="button" class="btn" hidden>Unduh CSV</button>
+              <button id="exportParticipantExcel" type="button" class="btn" hidden>Unduh Excel</button>
               <button id="refreshParticipants" class="btn" disabled>
                 Muat Ulang Peserta
               </button>
@@ -1248,7 +1250,16 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           }
         });
       }
+      let exportBusy=false;
+      function exportControls(){
+        const role=window.panitiaIdentity?.peran,allowed=['admin_pelatihan','petugas_kelas'].includes(role);
+        const selectable=$("program").value&&(role!=='petugas_kelas'||$("participantJenjang").value);
+        for(const id of ['exportParticipantCSV','exportParticipantExcel']){
+          $(id).hidden=!allowed;$(id).disabled=!selectable||exportBusy||saving;
+        }
+      }
       function controls() {
+        exportControls();
         updateDeleteControls();
         masterControls();
         document
@@ -1805,6 +1816,33 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
+      async function exportParticipants(format){
+        if(exportBusy)return;
+        const program=$("program").value,jenjang=$("participantJenjang").value;
+        exportBusy=true;exportControls();
+        try{
+          if(format==='xlsx')await loadSheetJS();
+          if(program!==$("program").value||jenjang!==$("participantJenjang").value)return;
+          const result=await rpc('eksporPesertaT6',{program,jenjang,format});
+          if(program!==$("program").value||jenjang!==$("participantJenjang").value)return;
+          const rows=[result.header,...result.baris];
+          const name='Peserta_'+[program,jenjang].filter(Boolean).join('_').replace(/[^a-zA-Z0-9_-]/g,'_');
+          if(format==='csv'){
+            const cell=value=>{
+              const text=String(value??'');
+              const safe=/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(text)?"'"+text:text;
+              return '"'+safe.replace(/"/g,'""')+'"';
+            };
+            downloadBlob('\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8',name+'.csv');
+          }else{
+            const sheet=XLSX.utils.aoa_to_sheet(rows.map(r=>r.map(v=>String(v??''))));
+            const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,'Peserta');
+            downloadBlob(XLSX.write(book,{type:'array',bookType:'xlsx'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',name+'.xlsx');
+          }
+        }catch(e){message(e.message||'Ekspor belum berhasil.','error');}finally{exportBusy=false;exportControls();}
+      }
+      $("exportParticipantCSV").addEventListener('click',()=>exportParticipants('csv'));
+      $("exportParticipantExcel").addEventListener('click',()=>exportParticipants('xlsx'));
       async function templateExcel() {
         try {
           await loadSheetJS();

@@ -96,7 +96,7 @@ function tetapkanPengajarSesi_(d){
   const input=legacy?{id_sesi,id_pengajar:uid,versi,alasan:legacyReason}:{id_sesi,pengajar:roles,versi,alasan};
   const signature=hashAkses_(serialAkses_([konteksSesiPanitia_.id,input])),table=tabelEvaluasi_('Pengajar_Sesi');
   const retry=table.records.find(r=>r.id_permintaan===request);
-  if(retry){if(retry.signature!==signature)throw Error('ID permintaan telah dipakai untuk penugasan berbeda.');return {sukses:true,pesan:'Penugasan sebelumnya sudah tersimpan.'};}
+  if(retry){if(retry.signature!==signature)throw Error('ID permintaan telah dipakai untuk penugasan berbeda.');notifikasiPenugasanT6_(retry);return {sukses:true,pesan:'Penugasan sebelumnya sudah tersimpan.'};}
   const assignments=petaPengajarSesi_(table.records),old=assignments.get(id_sesi);
   if((old?.versi||'')!==versi)throw Error('Penugasan berubah. Muat ulang sebelum menyimpan.');
   const pengajar=roles.map(t=>({...t,nama_pengajar:teksAkses_(pengajarTerdaftar_(t.id_pengajar).nama)}));
@@ -110,9 +110,21 @@ function tetapkanPengajarSesi_(d){
   }).map(x=>teksAkses_(x.nama_sesi)||teksAkses_(x.id_sesi));
   if(overlaps.length&&!alasan)return {sukses:false,benturan:overlaps,pesan:'Jadwal bertabrakan dengan '+overlaps.join(', ')+'. Isi alasan untuk menyimpan.'};
   const after={id_sesi,id_program:teksAkses_(s.id_program),id_jenjang:teksAkses_(s.id_jenjang),pengajar};
-  tulisEvaluasi_('Pengajar_Sesi',request,signature,{schema:2,id_sesi,before:old||null,after,alasan:legacyReason,benturan:overlaps});
+  const notifikasi=typeof antrekanNotifikasiPengajarT6_==='function'&&
+    PropertiesService.getScriptProperties().getProperty(kunciFondasiAkses_(bukuAkses_()))==='aktif';
+  const event=tulisEvaluasi_('Pengajar_Sesi',request,signature,{schema:2,id_sesi,before:old||null,after,alasan:legacyReason,benturan:overlaps,notifikasi});
+  notifikasiPenugasanT6_(event);
   return {sukses:true,pesan:'Pengajar sesi tersimpan.'};
  }finally{lock.releaseLock();}
+}
+function notifikasiPenugasanT6_(event){
+ if(typeof antrekanNotifikasiPengajarT6_!=='function')return;
+ const payload=event.data||JSON.parse(event.payload);
+ if(!payload.notifikasi)return;
+ try{antrekanNotifikasiPengajarT6_(event);}catch(e){
+  // The stored assignment remains authoritative. The email worker reconciles missing queue entries.
+  console.error('Antrean notifikasi pengajar perlu diperiksa.');
+ }
 }
 function tanggalPengajar_(value,zona){return value instanceof Date?formatTanggalBacaan_(value,zona,'yyyy-MM-dd'):teksAkses_(value);}
 function jamBentrokPengajar_(a,b,zona){

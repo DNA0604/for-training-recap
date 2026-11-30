@@ -101,6 +101,7 @@ function buatPDFLaporanProgram(id) {
   wajibPemilikIndex_();const lock=LockService.getUserLock();if(!lock.tryLock(1000))throw Error('Pembuatan laporan masih berjalan. Tunggu proses sebelumnya.');
   try{
     const r=dataLaporanProgram_(String(id||'').trim()),draft=bangunDOCXLaporan_(r),bytes=konversiLaporanPDF_(draft,r);
+    if(typeof catatEksporLaporanT6_==='function')catatEksporLaporanT6_(id,r.id_laporan);
     const filename=('Laporan '+r.program.nama+' '+r.id_laporan.slice(-8)).replace(/[\\/:*?"<>|\r\n]/g,' ').slice(0,150)+'.pdf';
     return {sukses:true,nama:filename,mime:'application/pdf',base64:Utilities.base64Encode(bytes),waktu:r.waktu,id_laporan:r.id_laporan,peringatan:r.peringatan};
   }finally{lock.releaseLock();}

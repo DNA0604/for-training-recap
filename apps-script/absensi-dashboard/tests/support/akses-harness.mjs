@@ -1,4 +1,4 @@
-import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
 import {harness as jenjangHarness,plain} from './jenjang-harness.mjs';
 export {plain};
 export function harness(options={}){
@@ -9,9 +9,11 @@ export function harness(options={}){
  h.c.SpreadsheetApp.create=()=>{createCount++;return access.ss;};
  h.c.CacheService={getScriptCache:()=>({get:k=>cache.get(k)||null,put:(k,v)=>cache.set(k,v),remove:k=>cache.delete(k)})};
  h.c.Utilities.base64EncodeWebSafe=b=>Buffer.from(b).toString('base64url');h.c.Utilities.base64DecodeWebSafe=s=>Array.from(Buffer.from(s,'base64url'));h.c.Utilities.newBlob=b=>({getDataAsString:()=>Buffer.from(b).toString('utf8')});
+ h.c.Utilities.computeHmacSha256Signature=(value,key)=>[...createHmac('sha256',key).update(value).digest()];
  const originalHTML=h.c.HtmlService.createHtmlOutput;h.c.HtmlService.createHtmlOutput=content=>Object.assign(originalHTML(content),{setTitle(title){this.title=title;return this;},addMetaTag(){return this;}});
  vm.runInContext(fs.readFileSync(new URL('../../Akses.gs',import.meta.url),'utf8'),h.c,{filename:'Akses.gs'});
  vm.runInContext(fs.readFileSync(new URL('../../Evaluasi.gs',import.meta.url),'utf8'),h.c,{filename:'Evaluasi.gs'});
+ vm.runInContext(fs.readFileSync(new URL('../../Operasional.gs',import.meta.url),'utf8'),h.c,{filename:'Operasional.gs'});
  let profile={sub:'112233445566778899001',email:'owner@test.invalid',email_verified:true,name:'Owner Uji'},claimsPatch={},tokenPatch={},tokenStatus=200,profileStatus=200,afterToken=()=>{};
  h.c.UrlFetchApp={fetch(url,opts){assert.equal(h.locks.held,false,'HTTP requests must not hold ScriptLock');fetches.push({url,opts});if(networkFail)throw Error('simulated failure including CLIENT_SECRET_TEST');if(url==='https://oauth2.googleapis.com/token'){
    const entry=[...cache.values()].map(JSON.parse).find(p=>p.verifier===opts.payload.code_verifier)||lastPending;

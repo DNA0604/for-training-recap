@@ -2,7 +2,11 @@
 
 Status updated: 30 November 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## T6: Operasional — 30 November 2026
+Admin membuka audit gabungan, log kesalahan dan antrean email. Ekspor peserta CSV/Excel mengikuti peran dan Jenjang, dan unduhan dicatat. Pemilik dapat mengirim ulang antrean serta menyiapkan cadangan bulanan tiga spreadsheet. Keputusan pencadangan folder bukti tetap mengikuti D5 pada rancangan. [Panduan T6](apps-script/absensi-dashboard/docs/T6_OPERASIONAL.md).
+
 ## T5: Pengajar dan peserta — 30 November 2026
+Pengguna mengonfirmasi pengujian T5 berjalan tanpa kendala.
 Penugasan satu Pengajar Utama dan hingga lima Pendamping memakai jurnal skema 2 dan alasan benturan jadwal. Pendaftaran peserta menerima NIP opsional. Petugas dapat mengimpor dalam cakupan dan mengajukan koreksi kepada Admin. Arsip peserta dan pembatalan sesi mempertahankan catatan lama. [Panduan T5](apps-script/absensi-dashboard/docs/T5_PENGAJAR_DAN_PESERTA.md).
 
 ## T4: peran ganda — 30 November 2026

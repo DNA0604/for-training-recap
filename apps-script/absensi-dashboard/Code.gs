@@ -2754,6 +2754,11 @@ function onOpen() {
   if(typeof bukaRekapPenilaian==='function')menu.addItem('Rekap Penilaian Terpadu','bukaRekapPenilaian');
   if(typeof bukaManajemenAksesPanitia==='function')menu.addItem('Manajemen Akses Panitia','bukaManajemenAksesPanitia');
   menu.addItem("Siapkan Struktur T5", "siapkanStrukturT5_");
+  if(typeof siapkanJadwalOperasionalT6_==='function'){
+    menu.addItem('Aktifkan Jadwal Operasional T6','siapkanJadwalOperasionalT6_');
+    menu.addItem('Hentikan Jadwal Operasional T6','hentikanJadwalOperasionalT6_');
+    menu.addItem('Cadangkan Spreadsheet Sekarang','cadangkanSekarangT6_');
+  }
   menu.addToUi();
 }
 

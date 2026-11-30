@@ -4548,13 +4548,25 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             .join("\r\n")
         );
       }
-      function unduhRekap() {
+      async function unduhRekap() {
         if (
           recapLoading ||
           !recapRows.length ||
           recapProgram !== $("program").value
         )
           return;
+        const current=window.panitiaIdentity,program=recapProgram,rows=recapRows;
+        if(current){
+          const button=$("downloadRecap");
+          button.disabled=true;
+          try{
+            await rpc("catatEksporStatistikT6",{program,
+              jenjang:current.jenjang.filter(j=>j.program===program).map(j=>j.id).sort(),
+              sesi:current.sesi.filter(s=>s.id_program===program).map(s=>s.id_sesi).sort()});
+          }catch(e){window.alert(e.message||"Ekspor belum dapat dicatat.");return;}
+          finally{button.disabled=recapLoading||!recapRows.length;}
+          if(recapLoading||rows!==recapRows||program!==recapProgram||program!==$("program").value)return;
+        }
         const url = URL.createObjectURL(
           new Blob([buatCSVRekap()], { type: "text/csv;charset=utf-8" }),
         );

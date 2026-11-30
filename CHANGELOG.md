@@ -1,5 +1,11 @@
 # Changelog
 
+## 30 November 2026 — T6 Operasional
+- Tambah ekspor Peserta Program sesuai cakupan, audit ekspor, audit gabungan, Log Kesalahan, dan Google Subject ID khusus Admin Utama.
+- Pisahkan pengiriman email dari ScriptLock. Tambah antre ulang, notifikasi penugasan Pengajar, dan pemicu khusus pemilik.
+- Tambah cadangan tiga spreadsheet ke folder pribadi dengan jadwal bulanan.
+- Pengguna mengonfirmasi pengujian T5 berjalan tanpa kendala.
+
 ## 30 November 2026 — T5 Pengajar dan peserta
 - Simpan penugasan Pengajar Utama dan Pendamping dalam satu peristiwa dengan pemeriksaan benturan jadwal.
 - Terima NIP dan email opsional. Batasi impor dan pengajuan koreksi Petugas ke Program/Jenjang penugasan.
