@@ -2051,13 +2051,15 @@ function buatTokenQR_(idSesi, jenisScan, berlakuMenit) {
 
     // Pastikan sesi tersedia.
     const dataSesi = sheetSesi.getDataRange().getDisplayValues();
-    const sesiAda = dataSesi.slice(1).some(
+    const sesiAda = dataSesi.slice(1).find(
       r => String(r[hs.indexOf("id_sesi")]).trim() === id
     );
 
     if (!sesiAda) {
       throw new Error("Sesi tidak ditemukan: " + id);
     }
+
+    wajibSesiOperasionalT5_({status_sesi:sesiAda[hs.indexOf("status_sesi")]});
 
     // Cegah penerbitan token aktif yang waktunya bertumpang tindih.
     const dataToken = sheetToken.getDataRange().getValues();
@@ -2664,6 +2666,7 @@ function ambilDataProgramSesiQR() {
         });
 
         if(index('id_jenjang')>=0)hasil.id_jenjang=String(r[index('id_jenjang')]).trim();
+        if(index('status_sesi')>=0)hasil.status_sesi=String(r[index('status_sesi')]).trim();
         return hasil;
       });
   }
@@ -2677,7 +2680,7 @@ function ambilDataProgramSesiQR() {
     "id_sesi",
     "id_program",
     "nama_sesi"
-  ]);
+  ]).filter(r=>r.status_sesi!=='dibatalkan');
 
   return {
     sukses: true,
@@ -2750,6 +2753,7 @@ function onOpen() {
   if(typeof bukaPenyiapanEvaluasi==='function')menu.addItem('Penyiapan Evaluasi Peserta','bukaPenyiapanEvaluasi');
   if(typeof bukaRekapPenilaian==='function')menu.addItem('Rekap Penilaian Terpadu','bukaRekapPenilaian');
   if(typeof bukaManajemenAksesPanitia==='function')menu.addItem('Manajemen Akses Panitia','bukaManajemenAksesPanitia');
+  menu.addItem("Siapkan Struktur T5", "siapkanStrukturT5_");
   menu.addToUi();
 }
 
@@ -2925,6 +2929,7 @@ function cariPesertaAbsensi(token, kataKunci) {
   const idProgram = String(sesiAktif.id_program).trim();
 
   // Ambil ID peserta yang terdaftar pada program.
+  if(String(sesiAktif.status_sesi||'').trim()==='dibatalkan')return {sukses:false,pesan:'Sesi dibatalkan.',peserta:[]};
   const pesertaTerdaftar = new Set(
     keikutsertaan
       .filter(k =>
@@ -2936,7 +2941,7 @@ function cariPesertaAbsensi(token, kataKunci) {
   // Cari peserta berdasarkan nama.
   const hasil = peserta
     .filter(p =>
-      pesertaTerdaftar.has(
+      !pesertaDiarsipkan_(p)&&pesertaTerdaftar.has(
         String(p.id_peserta).trim()
       ) &&
       String(p.nama_pegawai)
@@ -3042,6 +3047,9 @@ function simpanAbsensiPeserta(data) {
       const k = ikut.records.filter(r => txt(r.id_program) === txt(s[0].id_program) && txt(r.id_peserta) === peserta && sesuaiJenjang_(s[0],r));
       if (k.length !== 1) throw new Error('Keikutsertaan tidak ditemukan atau duplikat.');
       const keikutsertaan = k[0];
+      if(s[0].status_sesi==='dibatalkan')return {sukses:false,pesan:'Sesi dibatalkan.'};
+      const people=tabelIndex_('Peserta',['id_peserta']);
+      if(people.header.includes('status')&&people.records.some(p=>txt(p.id_peserta)===peserta&&pesertaDiarsipkan_(p)))return {sukses:false,pesan:'Peserta tidak aktif untuk absensi.'};
       if (txt(keikutsertaan.status_keikutsertaan).toLowerCase() !== 'terdaftar') {
         return {sukses:false, pesan:'Status keikutsertaan tidak mengizinkan absensi. Hubungi petugas.'};
       }
@@ -3193,6 +3201,7 @@ function simpanKoreksiAbsensiManual_(data) {
     const cocok = k.rows.map((r,i)=>({row:r,n:i+2})).filter(x=>String(x.row[ix('id_kehadiran')]).trim()===data.id);
     if (cocok.length !== 1) throw new Error('ID kehadiran tidak ditemukan atau duplikat.');
     const item = cocok[0];
+    wajibMutasiKeikutsertaanT5_(item.row[ix('id_sesi')],item.row[ix('id_keikutsertaan')]);
     if(String(item.row[ix('metode_input')])==='manual_status_v1')throw Error('Gunakan Ubah Presensi Manual untuk memperbaiki status, bukan koreksi waktu.');
     if (JSON.stringify(item.row) !== data.snapshot) throw new Error('Data berubah saat formulir dibuka. Ulangi dari baris terbaru.');
     const terakhir = new Map();
@@ -3289,6 +3298,7 @@ function simpanIzinSesi_(d){
     const matches=k.rows.map((r,n)=>({r:r,n:n+2})).filter(o=>d.id?text(o.r[ik('id_kehadiran')])===d.id:text(o.r[ik('id_sesi')])===text(d.id_sesi)&&text(o.r[ik('id_keikutsertaan')])===text(d.id_keikutsertaan));
     if(matches.length>1||d.id&&matches.length!==1)throw new Error('Kehadiran tidak ditemukan atau duplikat.');
     const old=matches.length?matches[0].r:null;
+    wajibMutasiKeikutsertaanT5_(old?old[ik('id_sesi')]:d.id_sesi,old?old[ik('id_keikutsertaan')]:d.id_keikutsertaan);
     if(old?JSON.stringify(old)!==d.snapshot:!!d.snapshot)throw new Error('Kehadiran berubah. Buka ulang formulir.');
     if(!(d.mulai instanceof Date)||!(d.selesai instanceof Date)||!Number.isFinite(d.mulai.getTime())||!Number.isFinite(d.selesai.getTime())||d.selesai<=d.mulai)throw new Error('Rentang izin tidak valid.');
     if(!text(d.alasan)||!text(d.petugas))throw new Error('Alasan dan petugas pencatatan wajib lengkap.');
@@ -3422,7 +3432,8 @@ function muatKehadiranIndex(idSesi){
   function waktu(v){return v instanceof Date&&!isNaN(v.getTime())?formatTanggalBacaan_(v,zona,'yyyy-MM-dd HH:mm:ss'):String(v||'');}
   function jam(v){return v instanceof Date?formatTanggalBacaan_(v,zona,'HH:mm'):String(v||'');}
   const drafManual=drafPresensiManualSesi_(idSesi);
-  const rows=ikut.map(t=>{
+  const archived=new Set(peserta.filter(pesertaDiarsipkan_).map(p=>String(p.id_peserta).trim()));
+  const rows=ikut.filter(t=>!archived.has(String(t.id_peserta).trim())).map(t=>{
     const item=map.get(String(t.id_keikutsertaan).trim()),k=item?item.k:{};
     const datang=k.waktu_datang_terverifikasi||k.waktu_datang,pulang=k.waktu_pulang_terverifikasi||k.waktu_pulang;
     const manual=statusPresensiManual_(k),peringatan=peringatanWaktuKehadiran_(datang,pulang,s.tanggal_sesi,zona);
@@ -3432,7 +3443,7 @@ function muatKehadiranIndex(idSesi){
   const pesertaSesi=new Set(rows.map(r=>r.id_keikutsertaan.trim()));
   const izinSesi=tabelIndex_('Catatan_Perilaku',['id_sesi','id_keikutsertaan','id_indikator','status_validasi']).records.filter(c=>String(c.id_sesi).trim()===idSesi&&pesertaSesi.has(String(c.id_keikutsertaan).trim())&&kodeIzin.has(String(c.id_indikator).trim())&&String(c.status_validasi).trim().toLowerCase()!=='ditolak');
   const ringkasan={terlambat:rows.filter(r=>r.manual?r.manual.terlambat:!r.peringatan_waktu&&Number.isFinite(r.terlambat_menit)&&r.terlambat_menit>10).length,izin:new Set(izinSesi.map(c=>String(c.id_keikutsertaan).trim()).concat(rows.filter(r=>r.manual&&r.manual.status==='izin').map(r=>r.id_keikutsertaan.trim()))).size};
-  return {sukses:true,zona_waktu:zona,ringkasan:ringkasan,sesi:{id_sesi:idSesi,nama:String(s.nama_sesi),nama_pengajar:typeof namaPengajarRingkasan_==='function'?namaPengajarRingkasan_(s):'Belum ditetapkan',tanggal:s.tanggal_sesi instanceof Date?formatTanggalBacaan_(s.tanggal_sesi,zona,'yyyy-MM-dd'):String(s.tanggal_sesi||''),mulai:jam(s.jam_mulai),selesai:jam(s.jam_selesai)},peserta:rows};
+  return {sukses:true,zona_waktu:zona,ringkasan:ringkasan,sesi:{id_sesi:idSesi,nama:String(s.nama_sesi),dibatalkan:String(s.status_sesi||'').trim()==='dibatalkan',nama_pengajar:typeof namaPengajarRingkasan_==='function'?namaPengajarRingkasan_(s):'Belum ditetapkan',tanggal:s.tanggal_sesi instanceof Date?formatTanggalBacaan_(s.tanggal_sesi,zona,'yyyy-MM-dd'):String(s.tanggal_sesi||''),mulai:jam(s.jam_mulai),selesai:jam(s.jam_selesai)},peserta:rows};
 }
 function dataKoreksiIndex_(d){
   if(!d||!String(d.id_kehadiran||'').trim()||!String(d.versi||'').trim())throw new Error('Pilih kehadiran yang sudah tercatat.');
@@ -3471,6 +3482,8 @@ function targetIzinIndex_(d){
   if(!sesi||!ikut)throw Error('Pilih sesi dan peserta untuk pencatatan izin.');
   const sessions=tabelIndex_('Sesi',['id_sesi','id_program']).records.filter(s=>txt(s.id_sesi)===sesi);
   const members=tabelIndex_('Keikutsertaan',['id_keikutsertaan','id_program','status_keikutsertaan']).records.filter(k=>txt(k.id_keikutsertaan)===ikut);
+  if(sessions.length===1)wajibSesiOperasionalT5_(sessions[0]);
+  if(members.length===1)wajibPesertaOperasionalT5_(members[0].id_peserta);
   if(sessions.length!==1||members.length!==1||!sesuaiJenjang_(sessions[0],members[0])||txt(members[0].status_keikutsertaan).toLowerCase()!=='terdaftar')throw Error('Peserta tidak terdaftar aktif pada program/Jenjang sesi ini.');
   const rows=t.rows.filter(r=>txt(r[t.header.indexOf('id_sesi')])===sesi&&txt(r[t.header.indexOf('id_keikutsertaan')])===ikut);
   if(rows.length>1)throw Error('Kehadiran peserta duplikat. Periksa spreadsheet.');
@@ -3530,6 +3543,7 @@ function hitungJPSesiIndex(idSesi) {
     const ss=databasePelatihan_(),zona=ss.getSpreadsheetTimeZone(),txt=v=>String(v==null?'':v).trim();
     const s=tabelIndex_('Sesi',['id_sesi','tanggal_sesi','jam_mulai','jam_selesai']);
     const found=s.records.filter(r=>txt(r.id_sesi)===idSesi);if(found.length!==1)throw new Error('Sesi tidak ditemukan atau duplikat.');
+    wajibSesiOperasionalT5_(found[0]);
     const sesi=found[0],mulai=waktuJadwalJP_(sesi.tanggal_sesi,sesi.jam_mulai,zona),selesai=waktuJadwalJP_(sesi.tanggal_sesi,sesi.jam_selesai,zona);
     if(selesai<=mulai)throw new Error('Jam selesai sesi harus setelah jam mulai.');
     const jeda=tabelIndex_('Jeda_Sesi',['id_sesi','jam_mulai_jeda','jam_selesai_jeda']).records.filter(r=>txt(r.id_sesi)===idSesi).map(r=>{
@@ -3749,6 +3763,8 @@ function simpanCatatanPerilakuIndex(d){
     const sesi=tabelIndex_('Sesi',['id_sesi','id_program','tanggal_sesi','jam_mulai']).records.filter(s=>txt(s.id_sesi)===idSesi);
     if(sesi.length!==1)throw new Error('Sesi tidak ditemukan atau duplikat.');
     const ikut=tabelIndex_('Keikutsertaan',['id_keikutsertaan','id_program','status_keikutsertaan']).records.filter(k=>txt(k.id_keikutsertaan)===idIkut&&txt(k.id_program)===txt(sesi[0].id_program)&&sesuaiJenjang_(sesi[0],k));
+    wajibSesiOperasionalT5_(sesi[0]);
+    if(ikut.length===1)wajibPesertaOperasionalT5_(ikut[0].id_peserta);
     if(ikut.length!==1||txt(ikut[0].status_keikutsertaan).toLowerCase()!=='terdaftar')throw new Error('Peserta tidak terdaftar aktif pada program sesi ini.');
     const indikator=tabelIndex_('Indikator_Perilaku',['id_indikator','kode_indikator','status_indikator']).records.filter(i=>txt(i.id_indikator)===idInd);
     if(indikator.length!==1||txt(indikator[0].status_indikator).toLowerCase()!=='aktif')throw new Error('Indikator tidak aktif atau duplikat.');
@@ -3814,6 +3830,7 @@ function simpanValidasiPerilakuIndex(d){
     const t=tabelIndex_('Catatan_Perilaku',['id_catatan','id_keikutsertaan','id_sesi','status_validasi','alasan_validasi','divalidasi_oleh','divalidasi_pada','updated_at']);
     const records=t.records.filter(c=>txt(c.id_catatan)===txt(d.id_catatan));if(records.length!==1)throw new Error('Catatan tidak ditemukan atau duplikat.');
     const c=records[0];
+    wajibMutasiKeikutsertaanT5_(c.id_sesi,c.id_keikutsertaan);
     const a=tabelIndex_('Riwayat_Validasi',['id_riwayat','jenis_data','id_referensi','jenis_tindakan','kolom_diubah','nilai_sebelum','nilai_sesudah','alasan_perubahan','diubah_oleh','waktu_perubahan','id_transaksi_perubahan','status_transaksi']);
     const tx='VALIDASI-PERILAKU|'+txt(d.id_permintaan);
     const audits=a.records.filter(r=>r.jenis_data==='Catatan_Perilaku'&&txt(r.id_referensi)===txt(c.id_catatan));
@@ -3971,7 +3988,7 @@ function muatKelolaProgramIndex(idProgram){
   return {sukses:true,struktur_jenjang:scopeJenjang.aktif,jenjang:scopeJenjang.daftar,program:programs.map(p=>({id:txt(p.id_program),nama:txt(p.nama_program),kategori:txt(p.kategori_pelatihan),jenjang:typeof namaJenjangProgram_==='function'?namaJenjangProgram_(p.id_program,p.jenjang):txt(p.jenjang),mulai:fmtDate(p.tanggal_mulai),selesai:fmtDate(p.tanggal_selesai),status:txt(p.status_program)})),sesi:sesi.map(s=>{
     const breaks=jeda.filter(j=>txt(j.id_sesi)===txt(s.id_sesi));let menit=null,error='';
     try{const a=waktuJadwalJP_(s.tanggal_sesi,s.jam_mulai,z),b=waktuJadwalJP_(s.tanggal_sesi,s.jam_selesai,z);if(b<=a)throw new Error('Waktu sesi tidak valid.');const ranges=breaks.map(j=>{const x=waktuJadwalJP_(s.tanggal_sesi,j.jam_mulai_jeda,z),y=waktuJadwalJP_(s.tanggal_sesi,j.jam_selesai_jeda,z);if(y<=x||x<a||y>b)throw new Error('Waktu jeda tidak valid.');return [x,y];});menit=(b-a-gabungRentangJP_(ranges).reduce((n,r)=>n+r[1]-r[0],0))/60000;}catch(e){error=e.message;}
-    return {id:txt(s.id_sesi),id_jenjang:txt(s.id_jenjang),nama_jenjang:typeof konteksJenjang_==='function'?(scopeJenjang.daftar.find(j=>j.id===txt(s.id_jenjang))||{}).nama||'':'',nama:txt(s.nama_sesi),tanggal:fmtDate(s.tanggal_sesi),mulai:fmtTime(s.jam_mulai),selesai:fmtTime(s.jam_selesai),status_jp:txt(s.status_jp),durasi_efektif:menit,usulan_jp:menit==null?null:txt(s.status_jp)==='tidak_dihitung'?0:menit/45,jeda:breaks.map(j=>fmtTime(j.jam_mulai_jeda)+'–'+fmtTime(j.jam_selesai_jeda)).join(', '),masalah:error};}),zona_waktu:z};
+    return {id:txt(s.id_sesi),dibatalkan:txt(s.status_sesi)==='dibatalkan',id_jenjang:txt(s.id_jenjang),nama_jenjang:typeof konteksJenjang_==='function'?(scopeJenjang.daftar.find(j=>j.id===txt(s.id_jenjang))||{}).nama||'':'',nama:txt(s.nama_sesi),tanggal:fmtDate(s.tanggal_sesi),mulai:fmtTime(s.jam_mulai),selesai:fmtTime(s.jam_selesai),status_jp:txt(s.status_jp),durasi_efektif:menit,usulan_jp:menit==null?null:txt(s.status_jp)==='tidak_dihitung'?0:menit/45,jeda:breaks.map(j=>fmtTime(j.jam_mulai_jeda)+'–'+fmtTime(j.jam_selesai_jeda)).join(', '),masalah:error};}),zona_waktu:z};
 }
 /** Pemanggil memegang ScriptLock. Audit menjadi penanda retry dan transaksi tertunda. */
 function pembuatanKelola_(jenis,input,request,builder){
@@ -4140,29 +4157,151 @@ function peringatanWaktuKehadiran_(datang,pulang,tanggalSesi,zona){
 
 function bukaPanelMonitoring_(){wajibPemilikIndex_();SpreadsheetApp.getUi().showModalDialog(keluaranPanelAplikasi_('Index').setWidth(1100).setHeight(780),"Monitoring Pelatihan");}
 function navigasiPelatihan_(){return {url:typeof aplikasiPanitiaAktif_==='function'&&aplikasiPanitiaAktif_()?callbackGoogleAkses_():ScriptApp.getService().getUrl()||''};}
+/** Adds optional columns in place. Existing records retain their original identifiers and values. */
+function siapkanStrukturT5_(){
+  wajibPemilikAsliAkses_();
+  const ui=SpreadsheetApp.getUi();
+  if(ui.alert('Siapkan struktur T5','Tambahkan kolom opsional pada Peserta dan Sesi?',ui.ButtonSet.YES_NO)!==ui.Button.YES)return;
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    pastikanTidakAdaHapusTertunda_();
+    blokirEditTertunda_();
+    const db=databasePelatihan_();
+    const specs={Peserta:['email','status'],Sesi:['status_sesi']};
+    const targets=Object.entries(specs).map(([name,fields])=>{
+      const sheet=db.getSheetByName(name);
+      if(!sheet)throw Error('Sheet '+name+' tidak tersedia.');
+      const width=sheet.getLastColumn(),header=sheet.getRange(1,1,1,width).getDisplayValues()[0].map(teksAkses_);
+      if(!header.includes(name==='Peserta'?'id_peserta':'id_sesi')||new Set(header.filter(Boolean)).size!==header.filter(Boolean).length)
+        throw Error('Header '+name+' tidak valid.');
+      return {sheet,width,missing:fields.filter(k=>!header.includes(k))};
+    });
+    for(const {sheet,width,missing} of targets){
+      if(!missing.length)continue;
+      if(width+missing.length>sheet.getMaxColumns())sheet.insertColumnsAfter(sheet.getMaxColumns(),width+missing.length-sheet.getMaxColumns());
+      sheet.getRange(1,width+1,1,missing.length).setValues([missing]);
+    }
+    SpreadsheetApp.flush();
+  }finally{lock.releaseLock();}
+  ui.alert('Struktur T5 siap.');
+}
+function wajibSesiOperasionalT5_(s){
+  if(String(s?.status_sesi||'').trim().toLowerCase()==='dibatalkan')throw Error('Sesi dibatalkan.');
+}
+function wajibMutasiKeikutsertaanT5_(sesi,ikut){
+  if(sesi)wajibSesiOperasionalT5_(tabelIndex_('Sesi',['id_sesi']).records.find(r=>teksAkses_(r.id_sesi)===teksAkses_(sesi)));
+  if(ikut){
+    const k=tabelIndex_('Keikutsertaan',['id_keikutsertaan','id_peserta']).records.find(r=>teksAkses_(r.id_keikutsertaan)===teksAkses_(ikut));
+    if(k)wajibPesertaOperasionalT5_(k.id_peserta);
+  }
+}
+function wajibPesertaOperasionalT5_(id){
+  if(!id)return;
+  const table=tabelIndex_('Peserta',['id_peserta']);
+  if(table.header.includes('status')&&table.records.some(p=>teksAkses_(p.id_peserta)===teksAkses_(id)&&pesertaDiarsipkan_(p)))
+    throw Error('Peserta diarsipkan.');
+}
+function ubahStatusOperasionalT5(d){
+  wajibEndpointAkses_('ubahStatusOperasionalT5');
+  const actor=pemilikAkses_();
+  d=d||{};
+  const jenis=teksAkses_(d.jenis),id=teksAkses_(d.id),status=teksAkses_(d.status),alasan=teksPemohon_(d.alasan,700,'Alasan');
+  const request=teksAkses_(d.id_permintaan);
+  if(!['Peserta','Sesi'].includes(jenis)||!id||!alasan||!/^[a-zA-Z0-9_-]{16,100}$/.test(request)||
+     !(jenis==='Peserta'?['aktif','arsip']:['dibatalkan']).includes(status))throw Error('Perubahan status tidak valid.');
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    pastikanTidakAdaHapusTertunda_();
+    const tx='EDIT|T5-'+request,signature=serialAkses_([actor,jenis,id,status,alasan]);
+    const logs=tabelIndex_('Riwayat_Validasi',['id_transaksi_perubahan','status_transaksi','nilai_sesudah']).records.filter(r=>r.id_transaksi_perubahan===tx);
+    if(logs.length){
+      const plan=bacaRencanaEdit_(logs[0].nilai_sesudah);
+      if(plan.signature!==signature)throw Error('ID permintaan sudah digunakan.');
+      return logs.at(-1).status_transaksi==='SELESAI'?{sukses:true,pesan:plan.pesan}:jalankanRencanaEdit_(plan,tx,actor);
+    }
+    blokirEditTertunda_();
+    const loc=lokasiEdit_(jenis,id),key=loc.spec.id,field=jenis==='Peserta'?'status':'status_sesi';
+    if(!loc.header.includes(field))throw Error('Pemilik perlu menyiapkan struktur T5.');
+    const before=loc.record;
+    if((teksAkses_(before[field])||'aktif')===status)return {sukses:true,pesan:'Status sudah sesuai.'};
+    const operations=new Map();
+    tabelIndex_('Riwayat_Validasi',['id_transaksi_perubahan','status_transaksi']).records.forEach(r=>{
+      if(r.id_transaksi_perubahan)operations.set(r.id_transaksi_perubahan,r.status_transaksi);
+    });
+    if([...operations.values()].some(v=>['PENDING','PERLU_PEMULIHAN'].includes(v)))throw Error('Pulihkan transaksi operasional tertunda sebelum mengubah status.');
+    const patch=jenis==='Peserta'?{[field]:status,updated_at:new Date()}:{[field]:status};
+    const plan={jenis,id,signature,alasan,pesan:'Status '+jenis+' diperbarui.',
+      writes:[{sheet:jenis,key,id,before,patch,after:{...before,...patch}}]};
+    tulisRiwayatEdit_(plan,tx,'PENDING',actor);
+    return jalankanRencanaEdit_(plan,tx,actor);
+  }finally{lock.releaseLock();}
+}
+
 function pastikanProgramPeserta_(id){const found=tabelIndex_('Program',['id_program','nama_program']).records.filter(p=>String(p.id_program).trim()===String(id).trim());if(found.length!==1)throw new Error('Program tidak ditemukan atau duplikat.');return found[0];}
 function bacaRegistriPeserta_(){
   const p=tabelIndex_('Peserta',['id_peserta','nip','nama_pegawai','unit_kerja','created_at','updated_at']);
   const k=tabelIndex_('Keikutsertaan',['id_keikutsertaan','id_program','id_peserta','unit_kerja_saat_pelatihan','status_keikutsertaan','created_at','updated_at']);
-  const byNip=new Map(),byId=new Map(),byPair=new Map(),kid=new Set();const txt=v=>String(v==null?'':v).trim();
-  p.records.forEach(r=>{const id=txt(r.id_peserta),nip=txt(r.nip);if(!id||byId.has(id))throw new Error('ID peserta kosong/duplikat pada database.');if(typeof r.nip==='number'&&!Number.isSafeInteger(r.nip))throw new Error('Ada NIP numerik yang tidak presisi pada sheet Peserta. Simpan ulang dari sumber aslinya sebagai teks.');if(!/^(?:\d{12}|\d{18})$/.test(nip)||byNip.has(nip))throw new Error('Ada NIP tidak valid/duplikat pada database Peserta. Perbaiki sebelum impor.');byNip.set(nip,r);byId.set(id,r);});
+  const byNip=new Map(),byEmail=new Map(),byId=new Map(),byPair=new Map(),kid=new Set();const txt=v=>String(v==null?'':v).trim();
+  p.records.forEach(r=>{const id=txt(r.id_peserta),nip=txt(r.nip);if(!id||byId.has(id))throw new Error('ID peserta kosong/duplikat pada database.');if(typeof r.nip==='number'&&!Number.isSafeInteger(r.nip))throw new Error('Ada NIP numerik yang tidak presisi pada sheet Peserta. Simpan ulang dari sumber aslinya sebagai teks.');if(nip&&(!/^(?:\d{12}|\d{18})$/.test(nip)||byNip.has(nip)))throw new Error('Ada NIP tidak valid/duplikat pada database Peserta. Perbaiki sebelum impor.');
+    const email=txt(r.email).toLowerCase();
+    if(email&&(!emailPesertaValid_(email)||byEmail.has(email)))throw Error('Ada email tidak valid atau duplikat pada database Peserta.');
+    if(nip)byNip.set(nip,r);
+    if(email)byEmail.set(email,r);
+    byId.set(id,r);});
   k.records.forEach(r=>{const id=txt(r.id_keikutsertaan),pair=txt(r.id_program)+'|'+txt(r.id_peserta);if(!id||kid.has(id)||byPair.has(pair))throw new Error('Data keikutsertaan kosong/duplikat. Perbaiki sebelum impor.');if(!byId.has(txt(r.id_peserta)))throw new Error('Keikutsertaan merujuk peserta yang tidak ditemukan.');kid.add(id);byPair.set(pair,r);});
-  return {p:p,k:k,byNip:byNip,byId:byId,byPair:byPair};
+  return {p:p,k:k,byNip:byNip,byEmail,byId:byId,byPair:byPair};
 }
 function normalNamaPeserta_(v){return String(v||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();}
-function periksaBarisImporPeserta_(idProgram,rows,registry){
-  const txt=v=>String(v==null?'':v).trim();const counts=new Map();rows.forEach(r=>{const nip=txt(r.nip);counts.set(nip,(counts.get(nip)||0)+1);});
+function emailPesertaValid_(value){return value.length<=254&&/^[a-z0-9][a-z0-9._%+-]*@[a-z0-9.-]+\.[a-z]{2,63}$/i.test(value);}
+function pesertaDiarsipkan_(r){return String(r?.status||'').trim().toLowerCase()==='arsip';}
+function aksesImporPeserta_(program,jenjang){
+  if(typeof petugasDalamKonteksAkses_!=='function'||!petugasDalamKonteksAkses_())return null;
+  if(!program||!jenjang)throw Error('AKSES_DITOLAK: Pilih Program dan Jenjang penugasan.');
+  wajibJenjangTargetAkses_({id_program:program,id_jenjang:jenjang});
+  return new Set(tabelIndex_('Keikutsertaan',['id_program','id_jenjang','id_peserta']).records
+    .filter(dalamJenjangAkses_).map(k=>teksAkses_(k.id_peserta)));
+}
+function periksaBarisImporPeserta_(idProgram,rows,registry,visible){
+  const txt=v=>String(v==null?'':v).trim();
+  const counts=new Map(),matched=new Set(),names=new Map();
+  const nameKey=(nama,unit)=>JSON.stringify([normalNamaPeserta_(nama),normalNamaPeserta_(unit)]);
+  const knownNames=new Set(registry.p.records.filter(p=>!visible||visible.has(txt(p.id_peserta))).map(p=>nameKey(p.nama_pegawai,p.unit_kerja)));
+  rows.forEach(r=>{
+    for(const key of ['nip','email']){
+      const value=txt(r[key]).toLowerCase();if(value)counts.set(key+'|'+value,(counts.get(key+'|'+value)||0)+1);
+    }
+    const key=nameKey(r.nama,r.unit);names.set(key,(names.get(key)||0)+1);
+  });
   return rows.map((r,n)=>{
-    const row={nomor:Number.isInteger(r.nomor)&&r.nomor>0?r.nomor:n+2,nip:txt(r.nip),nama:txt(r.nama),unit:txt(r.unit),nip_angka:Boolean(r.nip_angka),formula:Boolean(r.formula),status:'error',pesan:'',id_peserta:'',versi_peserta:'',versi_keikutsertaan:''};
-    if(typeof r.nip!=='string'||row.nip_angka){row.pesan='NIP harus berupa teks 18 digit, bukan angka Excel. Ambil kembali NIP asli; mengubah format saja tidak memulihkan digit yang sudah berubah.';return row;}
+    const row={nomor:Number.isInteger(r.nomor)&&r.nomor>0?r.nomor:n+2,nip:txt(r.nip),email:txt(r.email).toLowerCase(),nama:txt(r.nama),unit:txt(r.unit),nip_angka:Boolean(r.nip_angka),formula:Boolean(r.formula),status:'error',pesan:'',id_peserta:'',versi_peserta:'',versi_keikutsertaan:''};
+    if((r.nip!=null&&typeof r.nip!=='string')||row.nip_angka){row.pesan='NIP harus berupa teks 18 digit, bukan angka Excel. Ambil kembali NIP asli; mengubah format saja tidak memulihkan digit yang sudah berubah.';return row;}
     if(row.formula){row.pesan='Nama, NIP, dan unit harus berupa nilai, bukan formula.';return row;}
-    if(!/^\d{18}$/.test(row.nip)){row.pesan='NIP harus berisi tepat 18 digit angka.';return row;}
+    if(row.nip&&!/^\d{18}$/.test(row.nip)){row.pesan='NIP harus berisi tepat 18 digit angka.';return row;}
     if(!row.nama||row.nama.length>200||!row.unit||row.unit.length>200||/^[=]/.test(row.nama)||/^[=]/.test(row.unit)){row.pesan='Nama dan unit wajib diisi, maksimal 200 karakter, dan tidak dimulai dengan tanda =.';return row;}
-    if(counts.get(row.nip)>1){row.pesan='NIP muncul lebih dari sekali dalam file.';return row;}
-    const old=registry.byNip.get(row.nip);
-    if(!old){row.status='baru';row.pesan='Buat peserta baru dan daftarkan ke program.';return row;}
-    row.id_peserta=txt(old.id_peserta);row.versi_peserta=versiBarisIndex_(old);
-    if(normalNamaPeserta_(old.nama_pegawai)!==normalNamaPeserta_(row.nama)){row.pesan='NIP sudah ada dengan nama berbeda: '+txt(old.nama_pegawai)+'. Periksa identitas terlebih dahulu.';return row;}
+    if(row.email&&(!emailPesertaValid_(row.email)||!registry.p.header.includes('email'))){row.pesan='Email tidak valid atau kolom email belum disiapkan.';return row;}
+    if(counts.get('nip|'+row.nip)>1){row.pesan='NIP muncul lebih dari sekali dalam file.';return row;}
+    if(counts.get('email|'+row.email)>1){row.pesan='Email muncul lebih dari sekali dalam file.';return row;}
+    const byNip=registry.byNip.get(row.nip),byEmail=registry.byEmail.get(row.email);
+    const old=byNip||byEmail;
+    if(old&&visible&&!visible.has(txt(old.id_peserta))){row.pesan='Identitas perlu diperiksa oleh Admin Pelatihan.';return row;}
+    if(byNip&&byEmail&&byNip!==byEmail){row.pesan='NIP dan email merujuk identitas berbeda.';return row;}
+    if(!old){
+      const key=nameKey(row.nama,row.unit);
+      row.konfirmasi_duplikat=r.konfirmasi_duplikat===true;
+      row.peringatan_duplikat=knownNames.has(key)||names.get(key)>1;
+      row.status='baru';
+      row.pesan=row.peringatan_duplikat?'Nama dan unit mirip dengan data lain. Konfirmasi identitas terpisah.':'Buat peserta baru dan daftarkan ke program.';
+      return row;
+    }
+    if(pesertaDiarsipkan_(old)){row.pesan='Peserta diarsipkan. Hubungi Admin Pelatihan.';return row;}
+    const id=txt(old.id_peserta);
+    if(matched.has(id)){row.pesan='Peserta yang sama muncul lebih dari sekali dalam file.';return row;}
+    matched.add(id);
+    if((row.nip&&old.nip&&row.nip!==txt(old.nip))||(row.email&&old.email&&row.email!==txt(old.email).toLowerCase())){
+      row.pesan='Identitas peserta perlu diperiksa.';return row;
+    }
+    row.id_peserta=id;row.versi_peserta=versiBarisIndex_(old);
+    if(normalNamaPeserta_(old.nama_pegawai)!==normalNamaPeserta_(row.nama)){row.pesan=(row.nip?'NIP':'Email')+' sudah ada dengan nama berbeda: '+txt(old.nama_pegawai)+'. Periksa identitas terlebih dahulu.';return row;}
     const link=registry.byPair.get(idProgram+'|'+row.id_peserta);
     if(link){row.status='lewati';row.versi_keikutsertaan=versiBarisIndex_(link);row.pesan='Sudah terdaftar pada program'+(link.id_jenjang?' di Jenjang '+txt(link.id_jenjang):'')+' (status: '+txt(link.status_keikutsertaan)+'). Tidak diubah atau dipindahkan.';}
     else{row.status='daftar';row.pesan=txt(old.unit_kerja)===row.unit?'Gunakan peserta lama dan tambahkan keikutsertaan.':'Gunakan peserta lama. Unit saat pelatihan mengikuti file; data master tidak diubah.';}
@@ -4174,21 +4313,26 @@ function pratinjauImporPesertaIndex(idProgram,rows,idJenjang){
   wajibPemilikIndex_();idProgram=String(idProgram||'').trim();pastikanProgramPeserta_(idProgram);
   if(!Array.isArray(rows)||!rows.length||rows.length>1000)throw new Error('Unggah 1–1000 baris per impor.');
   const tujuan=kolomJenjangData_(idProgram,idJenjang);
-  const checked=periksaBarisImporPeserta_(idProgram,rows,bacaRegistriPeserta_()),jumlah={baru:0,daftar:0,lewati:0,error:0};checked.forEach(r=>jumlah[r.status]++);
+  const checked=periksaBarisImporPeserta_(idProgram,rows,bacaRegistriPeserta_(),aksesImporPeserta_(idProgram,tujuan.id_jenjang)),jumlah={baru:0,daftar:0,lewati:0,error:0};checked.forEach(r=>jumlah[r.status]++);
   return {sukses:true,id_program:idProgram,...tujuan,baris:checked,jumlah:jumlah};
 }
 function muatPesertaProgramIndex(idProgram,q,page,idJenjang){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatPesertaProgramIndex');
   wajibPemilikIndex_();idProgram=String(idProgram||'').trim();pastikanProgramPeserta_(idProgram);q=String(q||'').trim().toLowerCase();page=Math.max(0,Math.floor(Number(page)||0));
   const tujuan=typeof konteksJenjang_==='function'?konteksJenjang_(idProgram,idJenjang,false):{id:''};
-  const r=bacaRegistriPeserta_(),all=r.k.records.filter(k=>String(k.id_program).trim()===idProgram&&(typeof dalamJenjangAkses_!=='function'||dalamJenjangAkses_(k))&&(!tujuan.id||String(k.id_jenjang).trim()===tujuan.id)).map(k=>{const p=r.byId.get(String(k.id_peserta).trim());return {id_jenjang:String(k.id_jenjang||''),jenjang:typeof konteksJenjang_==='function'?(tujuan.daftar.find(j=>j.id===String(k.id_jenjang).trim())||{}).nama||'':'',id_keikutsertaan:String(k.id_keikutsertaan),id_peserta:String(p.id_peserta),nama:String(p.nama_pegawai),nip:String(p.nip),unit:String(k.unit_kerja_saat_pelatihan||''),status:String(k.status_keikutsertaan||'')};});
+  const r=bacaRegistriPeserta_(),all=r.k.records.filter(k=>!pesertaDiarsipkan_(r.byId.get(String(k.id_peserta).trim()))&&String(k.id_program).trim()===idProgram&&(typeof dalamJenjangAkses_!=='function'||dalamJenjangAkses_(k))&&(!tujuan.id||String(k.id_jenjang).trim()===tujuan.id)).map(k=>{const p=r.byId.get(String(k.id_peserta).trim());return {id_jenjang:String(k.id_jenjang||''),jenjang:typeof konteksJenjang_==='function'?(tujuan.daftar.find(j=>j.id===String(k.id_jenjang).trim())||{}).nama||'':'',id_keikutsertaan:String(k.id_keikutsertaan),id_peserta:String(p.id_peserta),nama:String(p.nama_pegawai),nip:String(p.nip),unit:String(k.unit_kerja_saat_pelatihan||''),status:String(k.status_keikutsertaan||'')};});
   const filtered=all.filter(p=>(p.nama+' '+p.nip+' '+p.unit).toLowerCase().includes(q)).sort((a,b)=>a.nama.localeCompare(b.nama,'id'));
   return {sukses:true,total:all.length,jumlah_cocok:filtered.length,page:page,peserta:filtered.slice(page*50,page*50+50)};
 }
-function cariPesertaLamaIndex(q){
+function cariPesertaLamaIndex(q,idProgram,idJenjang){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('cariPesertaLamaIndex');
   wajibPemilikIndex_();q=String(q||'').trim().toLowerCase();if(q.length<2)return {sukses:true,peserta:[]};
-  const r=bacaRegistriPeserta_();return {sukses:true,peserta:r.p.records.filter(p=>(String(p.nama_pegawai)+' '+String(p.nip)).toLowerCase().includes(q)).slice(0,15).map(p=>({nama:String(p.nama_pegawai),nip:String(p.nip),unit:String(p.unit_kerja||'')}))};
+  const access=aksesImporPeserta_(idProgram,idJenjang),r=bacaRegistriPeserta_();
+  const scoped=access?new Set(r.k.records.filter(k=>teksAkses_(k.id_program)===idProgram&&teksAkses_(k.id_jenjang)===idJenjang)
+    .map(k=>teksAkses_(k.id_peserta))):null;
+  return {sukses:true,peserta:r.p.records.filter(p=>!pesertaDiarsipkan_(p)&&(!scoped||scoped.has(teksAkses_(p.id_peserta)))&&
+    [p.nama_pegawai,p.nip,p.email].some(v=>String(v||'').toLowerCase().includes(q))).slice(0,15)
+    .map(p=>({nama:String(p.nama_pegawai),nip:String(p.nip),unit:String(p.unit_kerja||''),email:String(p.email||'')}))};
 }
 function imporPesertaProgramIndex(d){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('imporPesertaProgramIndex');
@@ -4199,21 +4343,24 @@ function imporPesertaProgramIndex(d){
     pastikanTidakAdaHapusTertunda_();
     pastikanProgramPeserta_(idProgram);const ss=databasePelatihan_();
     const a=tabelIndex_('Riwayat_Validasi',['id_riwayat','jenis_data','id_referensi','jenis_tindakan','kolom_diubah','nilai_sebelum','nilai_sesudah','alasan_perubahan','diubah_oleh','waktu_perubahan','id_transaksi_perubahan','status_transaksi']);
+    const visible=aksesImporPeserta_(idProgram,d.id_jenjang);
     const prior=a.records.filter(r=>r.id_transaksi_perubahan===tx);let plan,reg=null;
-    if(prior.length){try{plan=JSON.parse(prior.find(r=>r.status_transaksi==='PENDING').nilai_sesudah);}catch(e){throw new Error('Audit batch tidak lengkap; periksa Riwayat_Validasi.');}if(plan.sidik_input!==signature)throw new Error('ID batch digunakan untuk data berbeda.');if(prior[prior.length-1].status_transaksi==='SELESAI')return plan.hasil;}
+    if(prior.length){try{plan=JSON.parse(prior.find(r=>r.status_transaksi==='PENDING').nilai_sesudah);}catch(e){throw new Error('Audit batch tidak lengkap; periksa Riwayat_Validasi.');}if(plan.sidik_input!==signature)throw new Error('ID batch digunakan untuk data berbeda.');
+      if(visible&&prior[0].diubah_oleh!==petugas)throw Error('AKSES_DITOLAK: Batch milik pengguna lain.');if(prior[prior.length-1].status_transaksi==='SELESAI')return plan.hasil;}
     else{
       // Hindari batch baru menabrak impor program yang belum selesai.
       const statuses=new Map();a.records.filter(r=>r.jenis_data==='Impor_Peserta'&&String(r.id_referensi)===idProgram).forEach(r=>statuses.set(r.id_transaksi_perubahan,r.status_transaksi));if(Array.from(statuses.entries()).some(([id,status])=>id!==tx&&status!=='SELESAI'))throw new Error('Ada batch impor program ini yang belum selesai. Lanjutkan proses impor sebelumnya sebelum membuat impor baru.');
-      reg=bacaRegistriPeserta_();const checked=periksaBarisImporPeserta_(idProgram,d.baris,reg);
+      reg=bacaRegistriPeserta_();const checked=periksaBarisImporPeserta_(idProgram,d.baris,reg,visible);
       const expected=d.baris;
       for(let i=0;i<checked.length;i++){
         const r=checked[i],old=expected[i];if(r.status==='error')throw new Error('Baris '+r.nomor+': '+r.pesan);
+        if(r.peringatan_duplikat&&!r.konfirmasi_duplikat)throw Error('Baris '+r.nomor+': Konfirmasi kemungkinan duplikat dahulu.');
         if(r.status!==old.status||r.id_peserta!==String(old.id_peserta||'')||r.versi_peserta!==String(old.versi_peserta||'')||r.versi_keikutsertaan!==String(old.versi_keikutsertaan||''))throw new Error('Data berubah sejak pratinjau pada baris '+r.nomor+'. Buat pratinjau baru sebelum melanjutkan.');
       }
       const ps=reg.p.records.slice(),ks=reg.k.records.slice(),writes=[],checks=[],now=new Date(),counts={baru:0,daftar:0,lewati:0},kolomJ=kolomJenjangData_(idProgram,d.id_jenjang);
       for(const r of checked){
         counts[r.status]++;if(r.status==='lewati')continue;let id=r.id_peserta;
-        if(r.status==='baru'){id=nomorIdKelola_(ps,'id_peserta','PST');const record={id_peserta:id,nip:r.nip,nama_pegawai:r.nama,unit_kerja:r.unit,created_at:now,updated_at:now};ps.push(record);writes.push({sheet:'Peserta',id_column:'id_peserta',record:record});}
+        if(r.status==='baru'){id=nomorIdKelola_(ps,'id_peserta','PST');const record={id_peserta:id,nip:r.nip,nama_pegawai:r.nama,unit_kerja:r.unit,...(reg.p.header.includes('email')?{email:r.email}:{}),...(reg.p.header.includes('status')?{status:'aktif'}:{}),created_at:now,updated_at:now};ps.push(record);writes.push({sheet:'Peserta',id_column:'id_peserta',record:record});}
         else checks.push({id_peserta:id,versi:r.versi_peserta});
         const idk=nomorIdKelola_(ks,'id_keikutsertaan','KST'),record={...kolomJ,id_keikutsertaan:idk,id_program:idProgram,id_peserta:id,unit_kerja_saat_pelatihan:r.unit,status_keikutsertaan:'terdaftar',created_at:now,updated_at:now};ks.push(record);writes.push({sheet:'Keikutsertaan',id_column:'id_keikutsertaan',record:record});
       }
@@ -4230,7 +4377,7 @@ function imporPesertaProgramIndex(d){
       Object.keys(w.record).forEach(k=>{if(!t.header.includes(k))throw new Error('Kolom '+k+' tidak ditemukan di '+w.sheet);});
       const kunciId=w.sheet+'|'+w.id_column;if(!idAda.has(kunciId))idAda.set(kunciId,new Set(t.records.map(r=>String(r[w.id_column]))));
       if(idAda.get(kunciId).has(String(w.record[w.id_column]))){existing.push(w);continue;}
-      if(w.sheet==='Peserta'&&registry.byNip.has(w.record.nip))throw new Error('NIP pada batch tertunda sudah digunakan peserta lain. Periksa manual.');
+      if(w.sheet==='Peserta'&&((w.record.nip&&registry.byNip.has(w.record.nip))||(w.record.email&&registry.byEmail.has(w.record.email))))throw new Error('Identitas pada batch tertunda sudah digunakan peserta lain. Periksa manual.');
       if(w.sheet==='Keikutsertaan'&&registry.byPair.has(idProgram+'|'+w.record.id_peserta))throw new Error('Keikutsertaan batch tertunda sudah tercatat dengan ID lain. Periksa manual.');
       missing.push(w);
     }
@@ -4325,6 +4472,7 @@ function muatEditDataIndex(jenis,id){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatEditDataIndex');
   wajibPemilikIndex_();const s=snapshotEdit_(jenis,id),z=databasePelatihan_().getSpreadsheetTimeZone(),spec=konfigurasiEdit_()[jenis],values={};
   spec.fields.forEach(k=>{const v=s.record[k];values[k]=v instanceof Date?Utilities.formatDate(v,z,k.startsWith('tanggal_')?'yyyy-MM-dd':'HH:mm:ss'):String(v==null?'':v);});
+  if(jenis==='Peserta'&&Object.prototype.hasOwnProperty.call(s.record,'email'))values.email=String(s.record.email||'');
   return {sukses:true,jenis:jenis,id:String(id),versi:versiBarisIndex_(s),values:values,jeda:(s.jeda||[]).map(j=>({mulai:j.jam_mulai_jeda instanceof Date?Utilities.formatDate(j.jam_mulai_jeda,z,'HH:mm:ss'):String(j.jam_mulai_jeda),selesai:j.jam_selesai_jeda instanceof Date?Utilities.formatDate(j.jam_selesai_jeda,z,'HH:mm:ss'):String(j.jam_selesai_jeda),keterangan:String(j.keterangan||'')})),zona:z};
 }
 function blokirEditTertunda_(){
@@ -4355,8 +4503,12 @@ function bacaRencanaEdit_(json){const plan=JSON.parse(json);plan.writes.forEach(
 function ssEditAppend_(header,r){databasePelatihan_().getSheetByName('Riwayat_Validasi').appendRow(header.map(k=>r[k]===undefined?'':r[k]));}
 function simpanEditDataIndex(d){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('simpanEditDataIndex');
-  const petugas=wajibPemilikIndex_();if(!d||!/^[a-zA-Z0-9_-]{16,100}$/.test(String(d.id_permintaan||'')))throw Error('Permintaan edit tidak valid.');
-  const lock=LockService.getScriptLock();lock.waitLock(30000);try{
+  const petugas=wajibPemilikIndex_();
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{return simpanEditDataTerkunci_(d,petugas);}finally{lock.releaseLock();}
+}
+function simpanEditDataTerkunci_(d,petugas){
+    if(!d||!/^[a-zA-Z0-9_-]{16,100}$/.test(String(d.id_permintaan||'')))throw Error('Permintaan edit tidak valid.');
     pastikanTidakAdaHapusTertunda_();
     const tx='EDIT|'+d.id_permintaan,logs=tabelIndex_('Riwayat_Validasi',['id_transaksi_perubahan','status_transaksi','nilai_sesudah']).records.filter(a=>a.id_transaksi_perubahan===tx);
     const signature=JSON.stringify(d);
@@ -4366,7 +4518,7 @@ function simpanEditDataIndex(d){
     const alasan=String(d.alasan||'').trim();if(!alasan||alasan.length>2000)throw Error('Alasan wajib diisi, maksimal 2.000 karakter.');
     const ss=databasePelatihan_(),z=ss.getSpreadsheetTimeZone(),old=snap.record,patch={},now=new Date(),txt=v=>String(v==null?'':v).trim();
     const val={};spec.fields.forEach(k=>{val[k]=txt(d.values&&d.values[k]);if(val[k].length>(k==='definisi_indikator'?2000:200)||/^[=]/.test(val[k]))throw Error('Nilai '+k+' tidak valid.');});
-    spec.fields.filter(k=>k!=='jenjang').forEach(k=>{if(!val[k])throw Error(k+' wajib diisi.');});
+    spec.fields.filter(k=>!['jenjang','nip'].includes(k)).forEach(k=>{if(!val[k])throw Error(k+' wajib diisi.');});
     Object.assign(patch,val);
     if(d.jenis==='Indikator_Perilaku'){
       const n=Number(val.poin_per_kejadian);if(!['positif','negatif'].includes(val.jenis_indikator)||!['aktif','nonaktif'].includes(val.status_indikator)||!Number.isFinite(n)||Math.abs(n)>1000||(val.jenis_indikator==='positif'&&n<0)||(val.jenis_indikator==='negatif'&&n>0))throw Error('Jenis, status, atau poin indikator tidak valid.');
@@ -4383,8 +4535,15 @@ function simpanEditDataIndex(d){
     }
     if(d.jenis==='Jenjang'){if(val.nama_jenjang.length>100||tabelIndex_('Jenjang',['id_jenjang','id_program','nama_jenjang']).records.some(j=>txt(j.id_jenjang)!==txt(d.id)&&txt(j.id_program)===txt(old.id_program)&&txt(j.nama_jenjang).toLowerCase()===val.nama_jenjang.toLowerCase()))throw Error('Nama Jenjang terlalu panjang atau sudah digunakan pada program ini.');}
     if(d.jenis==='Peserta'){
-      if(!/^\d{18}$/.test(val.nip)&&!(val.nip===txt(old.nip)&&/^\d{12}$/.test(val.nip)))throw Error('NIP baru wajib teks 18 digit. NIP dummy lama boleh dipertahankan.');
-      if(tabelIndex_('Peserta',['id_peserta','nip']).records.some(r=>txt(r.id_peserta)!==txt(d.id)&&txt(r.nip)===val.nip))throw Error('NIP sudah digunakan peserta lain.');
+      if(val.nip&&!/^\d{18}$/.test(val.nip)&&!(val.nip===txt(old.nip)&&/^\d{12}$/.test(val.nip)))throw Error('NIP baru wajib teks 18 digit. NIP dummy lama boleh dipertahankan.');
+      if(val.nip&&tabelIndex_('Peserta',['id_peserta','nip']).records.some(r=>txt(r.id_peserta)!==txt(d.id)&&txt(r.nip)===val.nip))throw Error('NIP sudah digunakan peserta lain.');
+      if(Object.prototype.hasOwnProperty.call(old,'email')&&d.values?.email!==undefined){
+        const email=txt(d.values.email).toLowerCase();
+        if(email&&!emailPesertaValid_(email))throw Error('Email peserta tidak valid.');
+        const match=bacaRegistriPeserta_().byEmail.get(email);
+        if(match&&txt(match.id_peserta)!==txt(d.id))throw Error('Email sudah digunakan peserta lain.');
+        patch.email=email;
+      }
     }
     if(d.jenis==='Program'){
       if(!['draft','aktif','selesai'].includes(val.status_program))throw Error('Status program tidak valid.');
@@ -4425,7 +4584,6 @@ function simpanEditDataIndex(d){
     if(Array.from(pending.values()).some(r=>r.status_transaksi!=='SELESAI'&&affected.has(r.jenis_data+'|'+txt(r.id_referensi))))throw Error('Ada transaksi tertunda pada data terkait. Periksa dan pulihkan terlebih dahulu.');
     tulisRiwayatEdit_(plan,tx,'PENDING',petugas);
     try{return jalankanRencanaEdit_(plan,tx,petugas);}catch(e){throw Error('Edit belum terkonfirmasi. Gunakan Pulihkan Edit Tertunda. '+e.message);}
-  }finally{lock.releaseLock();}
 }
 function pulihkanEditDataIndex(){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('pulihkanEditDataIndex');
@@ -4703,6 +4861,7 @@ function muatTampilanAbsensiQR(token) {
   if (!hasil || !hasil.valid) return hasil;
   const sesi = tabelIndex_('Sesi', ['id_sesi', 'nama_sesi']).records.filter(s => String(s.id_sesi || '').trim() === String(hasil.id_sesi || '').trim());
   if (sesi.length !== 1) throw Error('Data sesi tidak ditemukan atau duplikat. Hubungi petugas pelatihan.');
+  if(String(sesi[0].status_sesi||'').trim()==='dibatalkan')return {valid:false,alasan:'SESI_DIBATALKAN'};
   return Object.assign({}, hasil, {nama_sesi: String(sesi[0].nama_sesi || '').trim()});
 }
 

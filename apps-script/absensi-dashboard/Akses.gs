@@ -1312,6 +1312,7 @@ function fungsiAplikasiPanitia_(){return {
  muatBobotNilaiAkhirIndex,simpanBobotNilaiAkhirIndex,hitungJPSesiIndex,simpanValidasiPerilakuIndex,simpanAturanPerilakuProgramIndex,muatKelolaProgramIndex,tambahProgramIndex,tambahSesiIndex:tambahSesiPengajar_,tambahJenjangProgramIndex,
  pulihkanPembuatanSesiIndex,pratinjauImporPesertaIndex,cariPesertaLamaIndex,imporPesertaProgramIndex,pulihkanImporPesertaIndex,periksaDataIndex,muatEditDataIndex,simpanEditDataIndex,pulihkanEditDataIndex,tambahIndikatorIndex,muatRingkasanPesertaIndex,
  pratinjauHapusDataIndex,hapusDataIndex,muatPenghapusanTertundaIndex,lanjutkanPenghapusanIndex,muatMasterPesertaHapusIndex,muatPratinjauLaporanProgram,buatPDFLaporanProgram,otorisasiLaporanProgram,
+ ubahStatusOperasionalT5,muatKoreksiPesertaT5,ajukanKoreksiPesertaT5,daftarKoreksiPesertaT5,putuskanKoreksiPesertaT5,
  gantiPeranAktif,aturPeranTambahanPanitia,muatManajemenAksesPanitia,tanganiPermohonanAksesPanitia,simpanPenggunaPanitia,simpanPenugasanPanitia,pulihkanTransaksiAksesPanitia,alihkanAdminUtamaPanitia,
  muatEvaluasiPanitiaSesi:muatEvaluasiPanitiaSesi_,simpanEvaluasiPanitiaSesi:simpanEvaluasiPanitiaSesi_,muatEvaluasiPengajarSesi:muatEvaluasiPengajarSesi_,simpanEvaluasiPengajarSesi:simpanEvaluasiPengajarSesi_,muatStatusRekapPenilaian:muatStatusRekapPenilaian_,perbaruiRekapPenilaian:perbaruiRekapPenilaian_,muatKelolaPengajar:muatKelolaPengajar_,tetapkanPengajarSesi:tetapkanPengajarSesi_,muatEvaluasiPesertaSesi:muatEvaluasiPesertaSesi_,simpanEvaluasiPesertaSesi:simpanEvaluasiPesertaSesi_,
  muatDaftarVerifikasiSesiPanitia:muatDaftarVerifikasiSesiPanitia_,muatVerifikasiSesiPanitia:muatVerifikasiSesiPanitia_,ajukanVerifikasiSesiPanitia:ajukanVerifikasiSesiPanitia_,putuskanVerifikasiSesiPanitia:putuskanVerifikasiSesiPanitia_,
@@ -1335,6 +1336,15 @@ function periksaIzinFungsiPanitia_(name,args){
     if(name==='muatPesertaProgramIndex'&&teksAkses_(args[3]))wajibJenjangTargetAkses_({id_program:args[0],id_jenjang:args[3]});return;
   }
   const d=args[0]||{};
+  if(name==='pratinjauImporPesertaIndex'||name==='cariPesertaLamaIndex'||name==='imporPesertaProgramIndex'){
+    const [program,jenjang]=name==='pratinjauImporPesertaIndex'?[args[0],args[2]]:
+      name==='cariPesertaLamaIndex'?[args[1],args[2]]:[d.id_program,d.id_jenjang];
+    if(!teksAkses_(program)||!teksAkses_(jenjang))throw Error('AKSES_DITOLAK: Pilih Program dan Jenjang penugasan.');
+    wajibJenjangTargetAkses_({id_program:program,id_jenjang:jenjang});return;
+  }
+  if(name==='muatKoreksiPesertaT5'||name==='ajukanKoreksiPesertaT5'){
+    wajibJenjangTargetAkses_(barisTargetAkses_('Keikutsertaan','id_keikutsertaan',name==='muatKoreksiPesertaT5'?args[0]:d.id));return;
+  }
   if(name==='simpanEvaluasiPanitiaSesi'){wajibSesiTargetAkses_(d.id_sesi);return;}
   if(name==='muatProfilPesertaIndex'){
     const memberships=tabelIndex_('Keikutsertaan',['id_keikutsertaan','id_peserta','id_program']).records;
@@ -1402,16 +1412,101 @@ function saringBerandaPanitia_(d){
 }
 
 /** Pengajuan memakai jurnal append-only Riwayat_Akses; tidak menambah tab operasional. */
-function daftarPengajuanKoreksi_(book){const map=new Map();tabelAkses_(book,'Riwayat_Akses').records.filter(r=>r.data.jenis_data==='Pengajuan_Koreksi').forEach(r=>{const p=JSON.parse(r.data.sesudah);if(p.schema!==1||p.id!==r.data.id_target)throw Error('Riwayat pengajuan koreksi tidak valid.');map.set(p.id,p);});return map;}
-function catatPengajuanKoreksi_(book,p,aksi){
+function daftarPengajuanKoreksi_(book,jenis='Pengajuan_Koreksi'){const map=new Map();tabelAkses_(book,'Riwayat_Akses').records.filter(r=>r.data.jenis_data===jenis).forEach(r=>{const p=JSON.parse(r.data.sesudah);if(p.schema!==1||p.id!==r.data.id_target)throw Error('Riwayat pengajuan koreksi tidak valid.');map.set(p.id,p);});return map;}
+function catatPengajuanKoreksi_(book,p,aksi,jenis='Pengajuan_Koreksi'){
  const t=tabelAkses_(book,'Riwayat_Akses');if(t.records.length>=9997)throw Error('Kapasitas riwayat akses hampir penuh. Hubungi pemilik.');
- const row={id_riwayat:'AKR-'+Utilities.getUuid(),jenis_data:'Pengajuan_Koreksi',id_target:p.id,aksi,sebelum:'',sesudah:JSON.stringify(p),oleh:konteksSesiPanitia_.email,waktu:new Date(),id_permintaan:'KOR-'+Utilities.getUuid(),status_transaksi:'SELESAI'};
+ const row={id_riwayat:'AKR-'+Utilities.getUuid(),jenis_data:jenis,id_target:p.id,aksi,sebelum:'',sesudah:JSON.stringify(p),oleh:konteksSesiPanitia_.email,waktu:new Date(),id_permintaan:'KOR-'+Utilities.getUuid(),status_transaksi:'SELESAI'};
  if(row.sesudah.length>40000)throw Error('Pengajuan terlalu panjang.');t.sheet.appendRow(t.header.map(k=>row[k]===undefined?'':row[k]));SpreadsheetApp.flush();const verified=tabelAkses_(book,'Riwayat_Akses').records.filter(r=>r.data.id_riwayat===row.id_riwayat);if(verified.length!==1||serialAkses_(verified[0].data)!==serialAkses_(row))throw Error('Penyimpanan riwayat pengajuan belum terverifikasi. Muat ulang sebelum mengulang tindakan.');
 }
+function muatKoreksiPesertaT5(idKeikutsertaan,master){
+  if(!konteksSesiPanitia_||!['admin_pelatihan','petugas_kelas'].includes(konteksSesiPanitia_.peran))throw Error('AKSES_DITOLAK: Peran tidak tersedia.');
+  const admin=konteksSesiPanitia_.peran==='admin_pelatihan';
+  const k=master===true&&admin?{id_peserta:teksAkses_(idKeikutsertaan),id_keikutsertaan:''}:
+    wajibJenjangTargetAkses_(barisTargetAkses_('Keikutsertaan','id_keikutsertaan',idKeikutsertaan));
+  const edit=snapshotEdit_('Peserta',k.id_peserta),p=edit.record;
+  const history=tabelIndex_('Riwayat_Validasi',['jenis_data','id_referensi','status_transaksi','waktu_perubahan']).records
+    .filter(r=>r.jenis_data==='Peserta'&&teksAkses_(r.id_referensi)===teksAkses_(k.id_peserta)&&r.status_transaksi==='SELESAI')
+    .slice(-20).reverse().map(r=>({aksi:teksAkses_(r.jenis_tindakan),alasan:teksAkses_(r.alasan_perubahan),
+      waktu:r.waktu_perubahan instanceof Date?r.waktu_perubahan.toISOString():teksAkses_(r.waktu_perubahan)}));
+  return {sukses:true,id:teksAkses_(k.id_keikutsertaan),versi:versiBarisIndex_(edit),
+    values:{nama_pegawai:teksAkses_(p.nama_pegawai),nip:teksAkses_(p.nip),unit_kerja:teksAkses_(p.unit_kerja),...(Object.prototype.hasOwnProperty.call(p,'email')?{email:teksAkses_(p.email)}:{})},riwayat:history};
+}
+function ajukanKoreksiPesertaT5(d){
+  if(!petugasDalamKonteksAkses_())throw Error('AKSES_DITOLAK: Pengajuan tersedia bagi Petugas Kelas.');
+  d=d||{};
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    periksaUlangSesiPanitia_();
+    const a=muatKoreksiPesertaT5(d.id),book=bukuAkses_(),values={
+      nama_pegawai:teksPemohon_(d.values?.nama_pegawai,200,'Nama'),
+      nip:teksPemohon_(d.values?.nip,18,'NIP'),
+      unit_kerja:teksPemohon_(d.values?.unit_kerja,200,'Unit')
+    };
+    if(Object.prototype.hasOwnProperty.call(a.values,'email')){
+      values.email=teksPemohon_(d.values?.email??a.values.email,254,'Email').toLowerCase();
+      if(values.email&&!emailPesertaValid_(values.email))throw Error('Email peserta tidak valid.');
+    }
+    const alasan=teksPemohon_(d.alasan,700,'Alasan'),request=teksAkses_(d.id_permintaan);
+    if(!alasan||!values.nama_pegawai||!values.unit_kerja||!/^[a-zA-Z0-9_-]{16,100}$/.test(request)||
+      (values.nip&&values.nip!==a.values.nip&&!/^\d{18}$/.test(values.nip)))throw Error('Isi data koreksi dan alasan yang valid.');
+    const id='KPS-'+hashAkses_(serialAkses_([konteksSesiPanitia_.id,request])).slice(0,40),
+      input={id_keikutsertaan:a.id,versi:teksAkses_(d.versi),values,alasan},
+      old=daftarPengajuanKoreksi_(book,'Koreksi_Peserta').get(id);
+    if(old){
+      if(serialAkses_(old.input)!==serialAkses_(input))throw Error('ID permintaan sudah digunakan.');
+      return {sukses:true,id,pesan:'Pengajuan sudah tercatat.'};
+    }
+    if(a.versi!==input.versi)throw Error('Data berubah. Muat ulang identitas peserta.');
+    if(serialAkses_(a.values)===serialAkses_(values))throw Error('Isi data yang perlu dikoreksi.');
+    const k=barisTargetAkses_('Keikutsertaan','id_keikutsertaan',a.id);
+    wajibPesertaOperasionalT5_(k.id_peserta);
+    const prop={schema:1,id,input,status:'menunggu',id_peserta:teksAkses_(k.id_peserta),
+      id_program:teksAkses_(k.id_program),id_jenjang:teksAkses_(k.id_jenjang),pengaju:konteksSesiPanitia_.id,
+      sebelum:a.values,created_at:new Date().toISOString()};
+    catatPengajuanKoreksi_(book,prop,'ajukan_koreksi_peserta','Koreksi_Peserta');
+    return {sukses:true,id,pesan:'Koreksi dikirim kepada Admin Pelatihan.'};
+  }finally{lock.releaseLock();}
+}
+function daftarKoreksiPesertaT5(){
+  pemilikAkses_();
+  const rows=[...daftarPengajuanKoreksi_(bukuAkses_(),'Koreksi_Peserta').values()].reverse();
+  return {sukses:true,pengajuan:rows.filter(r=>r.status==='menunggu').concat(rows.filter(r=>r.status!=='menunggu').slice(0,30))};
+}
+function putuskanKoreksiPesertaT5(d){
+  pemilikAkses_();
+  d=d||{};
+  const keputusan=teksAkses_(d.keputusan),alasan=teksPemohon_(d.alasan,700,'Alasan');
+  if(!['setujui','tolak'].includes(keputusan)||!alasan)throw Error('Pilih keputusan dan isi alasan.');
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    periksaUlangSesiPanitia_();
+    const actor=pemilikAkses_(),book=bukuAkses_(),p=daftarPengajuanKoreksi_(book,'Koreksi_Peserta').get(teksAkses_(d.id));
+    if(!p)throw Error('Pengajuan tidak ditemukan.');
+    const status=keputusan==='setujui'?'disetujui':'ditolak';
+    if(p.status===status)return {sukses:true,pesan:'Keputusan sudah tercatat.'};
+    if(p.status!=='menunggu')throw Error('Pengajuan sudah diputuskan.');
+    const request='T5-'+p.id;
+    const prior=tabelIndex_('Riwayat_Validasi',['id_transaksi_perubahan','nilai_sesudah']).records.find(r=>r.id_transaksi_perubahan==='EDIT|'+request);
+    if(prior&&keputusan==='tolak')throw Error('Persetujuan sudah dimulai. Lanjutkan persetujuan untuk menuntaskan transaksi.');
+    if(keputusan==='setujui'){
+      const k=barisTargetAkses_('Keikutsertaan','id_keikutsertaan',p.input.id_keikutsertaan);
+      if(teksAkses_(k.id_peserta)!==p.id_peserta||teksAkses_(k.id_program)!==p.id_program||teksAkses_(k.id_jenjang)!==p.id_jenjang)
+        throw Error('Keikutsertaan pengajuan berubah.');
+      const data=prior?JSON.parse(JSON.parse(prior.nilai_sesudah).signature):{jenis:'Peserta',id:p.id_peserta,versi:p.input.versi,
+        values:p.input.values,alasan:'Koreksi '+p.id+' · '+alasan,id_permintaan:request};
+      simpanEditDataTerkunci_(data,actor);
+    }
+    catatPengajuanKoreksi_(book,{...p,status,alasan_keputusan:alasan,decided_at:new Date().toISOString()},
+      keputusan+'_koreksi_peserta','Koreksi_Peserta');
+    return {sukses:true,pesan:'Koreksi '+status+'.'};
+  }finally{lock.releaseLock();}
+}
+
 function ajukanKoreksiPanitia_(d){
  const lock=LockService.getScriptLock();lock.waitLock(30000);
  try{
   periksaUlangSesiPanitia_();const h=wajibHadirTargetAkses_(d&&d.id_kehadiran),s=wajibSesiTargetAkses_(h.id_sesi),z=databaseAkses_().getSpreadsheetTimeZone();
+  wajibSesiOperasionalT5_(s);
   const data={id_kehadiran:teksAkses_(d.id_kehadiran),versi:teksAkses_(d.versi),datang:teksAkses_(d.datang),pulang:teksAkses_(d.pulang),alasan:teksAkses_(d.alasan),dasar:teksAkses_(d.dasar)};
   if(!data.alasan||!data.dasar||data.alasan.length>2000||data.dasar.length>2000||!data.datang&&!data.pulang)throw Error('Isi waktu koreksi, alasan dan dasar verifikasi (maksimal 2.000 karakter).');
   const a=data.datang?parseWaktuAbsensiManual_(data.datang.replace('T',' '),z):h.waktu_datang_terverifikasi||h.waktu_datang,b=data.pulang?parseWaktuAbsensiManual_(data.pulang.replace('T',' '),z):h.waktu_pulang_terverifikasi||h.waktu_pulang;
@@ -1644,7 +1739,7 @@ html[data-panitia-locked] body>:not(#panitiaAuth):not(script):not(style){display
 @media(prefers-reduced-motion:reduce){#panitiaLoading,#panitiaSkeleton span{animation:none}#panitiaAuth[data-auth-state="leaving"]{transition:none}}
 
 html.panitia-app :is(#googleConfigCard,#appModeCard,#setupCard){display:none!important}
-html.role-petugas :is([data-sidebar-placeholder^="Pengaturan"],[data-dash-page="pengelolaan"],#openPengelolaan,#openFinalWeights,#calculate,#indicatorDetails,#ruleDetails,#newIndicatorForm,#masterParticipantsCard,#deleteRecovery,#recoverEdits,#participantPreviewCard,#participantsPanel>.panel:first-child,#participantsBody td:last-child button,#behaviorBody td:last-child button){display:none!important}
+html.role-petugas :is([data-sidebar-placeholder^="Pengaturan"],[data-dash-page="pengelolaan"],#openPengelolaan,#openFinalWeights,#calculate,#indicatorDetails,#ruleDetails,#newIndicatorForm,#masterParticipantsCard,#participantCorrectionsCard,#recoverImport,#deleteRecovery,#recoverEdits,#participantsBody td:last-child button:not(.participantCorrection),#behaviorBody td:last-child button){display:none!important}
 #panitiaRequests{padding:24px;margin:24px 0;background:white;border:1px solid #dce3ef;border-radius:24px}#panitiaRequests .request-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}#panitiaRequests h2{margin:0;font-size:20px}#panitiaRequests p{line-height:1.7}#panitiaRequests .request-row{padding:18px 0;border-bottom:1px solid #dce3ef;overflow-wrap:anywhere}#panitiaRequests .request-row:last-child{border:0}#panitiaRequests button,#panitiaReview button{font:inherit;padding:10px 15px;border-radius:11px;border:1px solid #d6dfec;background:white;color:#203960;cursor:pointer;margin-right:0}#panitiaRequests button:disabled,#panitiaReview button:disabled{opacity:.5;cursor:wait}#panitiaReview{max-width:620px;width:90vw;box-sizing:border-box;border:1px solid #dce3ef;border-radius:22px;padding:26px;color:#192e50;background:white}#panitiaReview::backdrop{background:#192e5080}#panitiaReview textarea{font:inherit;box-sizing:border-box;width:100%;min-height:100px;padding:12px;border:1px solid #d6dfec;border-radius:11px;margin:12px 0}#panitiaReview .primary{background:#203960;color:white}#panitiaReview p{line-height:1.65}
 
 .panitia-verification{padding:24px;margin:24px 0;background:white;border:1px solid #dce3ef;border-radius:24px;color:#192e50}.verification-head{display:flex;align-items:center;justify-content:space-between;gap:20px}.panitia-verification h2{margin:0;font-size:20px}.panitia-verification p{line-height:1.6}.panitia-verification button{font:inherit;min-height:44px;border:1px solid #d6dfec;border-radius:11px;padding:10px 16px;background:white;color:#203960;cursor:pointer}.panitia-verification button.primary{background:#203960;color:white}.panitia-verification button:disabled{opacity:.5;cursor:wait}.panitia-verification [hidden]{display:none!important}#panitiaVerificationList{max-height:340px;overflow:auto}.verification-row{border-top:1px solid #dce3ef;padding:16px 0}.verification-row p{margin:8px 0}.panitia-verification dialog{box-sizing:border-box;width:94vw;max-width:960px;max-height:90vh;overflow:auto;border:1px solid #dce3ef;border-radius:24px;padding:28px;color:#192e50;background:white}.panitia-verification dialog::backdrop{background:#192e5080}.verification-notice{padding:14px;border-radius:12px;background:#edf2f9}.verification-scroll{overflow:auto;max-width:100%;border:1px solid #dce3ef;border-radius:12px}.verification-scroll table{border-collapse:collapse;width:100%;min-width:600px;text-align:left;font-size:13px}.verification-scroll th,.verification-scroll td{padding:12px;border-bottom:1px solid #dce3ef;white-space:pre-wrap;overflow-wrap:anywhere;max-width:300px}.verification-scroll th{background:#f0f3f8}.panitia-verification label{display:block;margin:18px 0 8px}.panitia-verification textarea{box-sizing:border-box;width:100%;min-height:90px;font:inherit;padding:12px;border:1px solid #d6dfec;border-radius:11px}.verification-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:18px}.panitia-verification :is(button,textarea):focus-visible{outline:3px solid #d99616;outline-offset:2px}@media(max-width:600px){.verification-head{align-items:stretch;flex-direction:column}.panitia-verification{padding:18px}.panitia-verification dialog{padding:18px}.verification-actions button{flex:1}}
@@ -1661,7 +1756,7 @@ dialog button.modal-close svg {width:20px;height:20px;display:block;pointer-even
 dialog button.modal-close:focus-visible {outline:3px solid #d99616;outline-offset:2px;}
 dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
 
-html.role-pengajar :is(#openPresensi,#presensiDialog,#quickManual,#manualDialog,#openQR,#quickBehavior,#quickLeave,#publish,#tableBody button[data-kehadiran],#behaviorBody button,#izinBody button){display:none!important}
+html.role-pengajar :is(#participantPreviewCard,#participantsPanel>.panel:first-child,#openPresensi,#presensiDialog,#quickManual,#manualDialog,#openQR,#quickBehavior,#quickLeave,#publish,#tableBody button[data-kehadiran],#behaviorBody button,#izinBody button){display:none!important}
 </style><script id="panitia-access-bridge">
 (function(){'use strict';const cfg=__CONFIG__;document.documentElement.setAttribute('data-panitia-locked','');let identity=null,generation=0,resolveReady,rejectReady,absoluteTimer,fadeTimer,preparedLogin=null,preparedVerification=null,activeToken=null,memoryToken=null,persistenceAvailable=true;const pageLabel={Beranda:'Beranda',Index:'Monitoring',Pengelolaan:'Pengelolaan',Peserta:'Peserta Program',Profil:'Profil Peserta',ManajemenAkses:'Manajemen Akses'}[cfg.page]||'Halaman';const ready=new Promise((ok,bad)=>{resolveReady=ok;rejectReady=bad;});ready.catch(()=>{});
 // Local timing metadata only; no tokens, arguments, responses or error text are recorded.

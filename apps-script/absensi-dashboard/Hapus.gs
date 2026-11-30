@@ -148,6 +148,20 @@ function rencanaHapus_(jenis,id,seed) {
   pick('Catatan_Perilaku',r=>has('Sesi',r.id_sesi)||has('Keikutsertaan',r.id_keikutsertaan)||has('Kehadiran',r.id_kehadiran));
   pick('Token_QR',r=>has('Sesi',r.id_sesi));
   pick('Log_Absensi',r=>has('Sesi',r.id_sesi)||has('Keikutsertaan',r.id_keikutsertaan)||has('Token_QR',r.id_token_qr));
+  // A prepared T5 database preserves session and participant history.
+  if(!seed&&tables.Sesi.header.includes('status_sesi')&&sets.Sesi.size)
+    throw Error('Gunakan Batalkan sesi agar riwayat tetap tersimpan.');
+  if(!seed&&tables.Peserta.header.includes('status')&&(sets.Keikutsertaan.size||jenis==='Peserta')){
+    const related=tabelIndex_('Riwayat_Validasi',['id_referensi']).records.some(r=>
+      (jenis==='Peserta'&&txt(r.id_referensi)===id&&r.jenis_tindakan!=='hapus_data')||sets.Keikutsertaan.has(txt(r.id_referensi)));
+    if(related||sets.Kehadiran.size||sets.Catatan_Perilaku.size||sets.Log_Absensi.size)
+      throw Error('Riwayat peserta harus dipertahankan. Gunakan Arsipkan peserta.');
+    if(sets.Keikutsertaan.size&&typeof konfigurasiEvaluasi_==='function'&&konfigurasiEvaluasi_()){
+      const known=tabelEvaluasi_('Evaluasi_Peserta').records.some(e=>e.data.items.some(i=>sets.Keikutsertaan.has(txt(i.after.id_keikutsertaan))))||
+        jurnalPanitia_(false).records.some(e=>e.data.items.some(i=>sets.Keikutsertaan.has(txt(i.after.id_keikutsertaan))));
+      if(known)throw Error('Keikutsertaan memiliki riwayat penilaian. Gunakan Arsipkan peserta.');
+    }
+  }
   // A malformed cross-program row must not cause deletion in the other program.
   const sessionProgram=new Map(tables.Sesi.rows.map(r=>[r.id,txt(r.record.id_program)])),memberProgram=new Map(tables.Keikutsertaan.rows.map(r=>[r.id,txt(r.record.id_program)]));
   ['Kehadiran','Catatan_Perilaku','Log_Absensi'].forEach(n=>tables[n].rows.filter(r=>sets[n].has(r.id)).forEach(r=>{
@@ -267,7 +281,7 @@ function muatMasterPesertaHapusIndex(q,page) {
   const p=tabelIndex_('Peserta',['id_peserta','nama_pegawai','nip','unit_kerja']).records,k=tabelIndex_('Keikutsertaan',['id_peserta']).records;
   const counts=new Map();k.forEach(r=>{const id=teksHapus_(r.id_peserta);counts.set(id,(counts.get(id)||0)+1);});
   const all=p.filter(r=>[r.id_peserta,r.nama_pegawai,r.nip,r.unit_kerja].some(v=>teksHapus_(v).toLowerCase().includes(q))).sort((a,b)=>teksHapus_(a.nama_pegawai).localeCompare(teksHapus_(b.nama_pegawai),'id'));
-  return {sukses:true,total:all.length,page,peserta:all.slice(page*50,page*50+50).map(r=>({id:teksHapus_(r.id_peserta),nama:teksHapus_(r.nama_pegawai),nip:teksHapus_(r.nip),unit:teksHapus_(r.unit_kerja),program:counts.get(teksHapus_(r.id_peserta))||0}))};
+  return {sukses:true,total:all.length,page,peserta:all.slice(page*50,page*50+50).map(r=>({id:teksHapus_(r.id_peserta),nama:teksHapus_(r.nama_pegawai),nip:teksHapus_(r.nip),unit:teksHapus_(r.unit_kerja),diarsipkan:pesertaDiarsipkan_(r),program:counts.get(teksHapus_(r.id_peserta))||0}))};
 }
 
 /** Read-only proof of global indicator use before the existing audited deletion transaction. */

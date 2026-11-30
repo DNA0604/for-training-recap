@@ -900,8 +900,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
               yang dipilih.
             </p>
             <p class="help">
-              Kolom wajib: <strong>nip, nama_pegawai, unit_kerja</strong>. NIP
-              harus berupa <strong>teks 18 digit</strong>. Template Excel sudah
+              Kolom wajib <strong>nama_pegawai</strong> dan <strong>unit_kerja</strong>. Email dan NIP opsional. Isi NIP sebagai <strong>teks 18 digit</strong>. Template Excel sudah
               menyiapkan format teks pada kolom NIP. Jika memakai CSV di Excel,
               impor kolom NIP sebagai teks; digit yang sudah dibulatkan tidak
               dapat dipulihkan hanya dengan mengubah format.
@@ -1015,7 +1014,12 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           </div>
         </section>
       </div>
-<section class="panel" id="masterParticipantsCard" style="margin-top:18px" aria-labelledby="masterParticipantsTitle">
+<section class="panel" id="participantCorrectionsCard">
+        <h2>Pengajuan Koreksi Peserta</h2>
+        <button type="button" class="btn" id="loadParticipantCorrections">Muat Pengajuan</button>
+        <div id="participantCorrectionsList" role="status"></div>
+      </section>
+      <section class="panel" id="masterParticipantsCard" style="margin-top:18px" aria-labelledby="masterParticipantsTitle">
  <div class="sectionhead"><div><h2 id="masterParticipantsTitle">Identitas Peserta di Database</h2><p class="muted">Mencakup seluruh program, termasuk peserta yang tidak lagi terdaftar. Identitas hanya dapat dihapus jika jumlah programnya nol.</p></div></div>
  <form id="masterParticipantSearchForm" class="master-search"><div class="field"><label for="masterParticipantSearch">Cari nama, NIP, ID, atau unit</label><input id="masterParticipantSearch" type="search" placeholder="Kosongkan untuk menampilkan semua"></div><button type="submit" id="searchMasterParticipants" class="btn">Cari Identitas</button></form>
  <p class="foot" id="masterParticipantCount" role="status">Klik Cari Identitas untuk memuat data.</p>
@@ -1059,14 +1063,13 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
                   <div id="oldParticipantResults" class="foot"></div>
                   <form id="singleForm">
                     <div class="field">
-                      <label for="singleNip">NIP</label
+                      <label for="singleNip">NIP (opsional)</label
                       ><input
                         id="singleNip"
                         type="text"
                         inputmode="numeric"
                         pattern="[0-9]{18}"
                         maxlength="18"
-                        required
                       />
                     </div>
                     <div class="field">
@@ -1077,6 +1080,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
                       <label for="singleUnit">Unit kerja saat pelatihan</label
                       ><input id="singleUnit" required maxlength="200" />
                     </div>
+                    <div class="field"><label for="singleEmail">Email (opsional)</label><input id="singleEmail" type="email" maxlength="254" /></div>
                     <div class="creation-actions"><button type="button" class="btn" data-close-creation="singleParticipantDialog">Batal</button><button
                       id="manualPreview"
                       type="submit"
@@ -1259,15 +1263,16 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         $("refreshParticipants").disabled =
           !selected || participantLoading || saving;
         $("recoverImport").disabled = !selected || saving;
+        const canImport=selected&&(window.panitiaIdentity?.peran!=='petugas_kelas'||Boolean($("participantJenjang").value));
         $("previewFile").disabled =
-          !selected || !rawImportRows.length || saving || Boolean(importRun);
+          !canImport || !rawImportRows.length || saving || Boolean(importRun);
         $("importConfirm").disabled =
           saving ||
           importFinished ||
           (!importRun && (!previewState || previewState.jumlah.error > 0));
-        $("openSingleParticipant").disabled = !selected || saving || Boolean(importRun);
+        $("openSingleParticipant").disabled = !canImport || saving || Boolean(importRun);
         document.querySelectorAll("[data-close-creation]").forEach(b => b.disabled = saving);
-        $("manualPreview").disabled = !selected || saving || Boolean(importRun);
+        $("manualPreview").disabled = !canImport || saving || Boolean(importRun);
         $("fileInput").disabled = saving || Boolean(importRun);
         $("workbookSheet").disabled = saving || Boolean(importRun);
         $("previousParticipants").disabled =
@@ -1379,6 +1384,14 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             const tr = document.createElement("tr");
             const editCell = cell("");
             editCell.append(editButton("Peserta", p.id_peserta), deleteButton("Keikutsertaan", p.id_keikutsertaan, "Hapus dari program"));
+            const role=window.panitiaIdentity?.peran;
+            if(role==='petugas_kelas'||role==='admin_pelatihan'){
+              const review=document.createElement('button');review.type='button';review.className='action participantCorrection';
+              review.textContent=role==='petugas_kelas'?'Ajukan koreksi':'Riwayat';
+              review.addEventListener('click',()=>openDataEdit('Peserta',p.id_keikutsertaan,role));
+              editCell.append(review);
+            }
+            if(!role||role==='admin_pelatihan')editCell.append(participantStatusButton(p.id_peserta,'arsip'));
             const name = cell(""),
               link = document.createElement("a");
             link.textContent = p.nama;
@@ -1496,11 +1509,13 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         if (saving || !$("program").value) return;
         if (!importRun) {
           if (!previewState || previewState.jumlah.error) return;
+          const warnings=previewState.baris.filter(r=>r.peringatan_duplikat);
+          if(warnings.length&&!confirm('Konfirmasi bahwa baris '+warnings.map(r=>r.nomor).join(', ')+' adalah identitas yang terpisah?'))return;
           importRun = {
             id: requestIdKelola(),
             program: $("program").value,
             jenjang: previewState.id_jenjang||$("participantJenjang").value,
-            rows: previewState.baris,
+            rows: previewState.baris.map(r=>r.peringatan_duplikat?{...r,konfirmasi_duplikat:true}:r),
             batch: 0,
             counts: { baru: 0, daftar: 0, lewati: 0 },
           };
@@ -1656,6 +1671,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         );
         const fields = {
             nip: ["nip"],
+            email: ["email"],
             nama: ["nama_pegawai", "nama"],
             unit: ["unit_kerja", "unit"],
           },
@@ -1664,6 +1680,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           const found = headers
             .map((h, i) => (fields[key].includes(h) ? i : -1))
             .filter((i) => i >= 0);
+          if (!found.length && ['nip','email'].includes(key)) continue;
           if (found.length !== 1)
             throw Error(
               "Header " + fields[key][0] + " harus tersedia tepat satu kali.",
@@ -1675,7 +1692,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           const row = matrix[n];
           if (!row.some((v) => String(v == null ? "" : v).trim() !== ""))
             continue;
-          const nipCell = cellInfo ? cellInfo(n, idx.nip) : null;
+          const nipCell = cellInfo && idx.nip !== undefined ? cellInfo(n, idx.nip) : null;
           const formula = cellInfo
             ? Object.values(idx).some((i) => {
                 const c = cellInfo(n, i);
@@ -1687,6 +1704,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             nip: String(row[idx.nip] == null ? "" : row[idx.nip]).trim(),
             nama: String(row[idx.nama] == null ? "" : row[idx.nama]).trim(),
             unit: String(row[idx.unit] == null ? "" : row[idx.unit]).trim(),
+            email: String(row[idx.email] ?? '').trim(),
             nip_angka: Boolean(nipCell && nipCell.t === "n"),
             formula: formula,
           });
@@ -1794,7 +1812,8 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             A1: { t: "s", v: "nip" },
             B1: { t: "s", v: "nama_pegawai" },
             C1: { t: "s", v: "unit_kerja" },
-            "!ref": "A1:C1001",
+            D1: { t: "s", v: "email" },
+            "!ref": "A1:D1001",
             "!cols": [{ wch: 24 }, { wch: 35 }, { wch: 40 }],
           };
           for (let n = 2; n <= 1001; n++)
@@ -1817,7 +1836,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         box.replaceChildren();
         if (q.length < 2) return;
         try {
-          const r = await rpc("cariPesertaLamaIndex", q);
+          const r = await rpc("cariPesertaLamaIndex", q, $("program").value, $("participantJenjang").value);
           if (seq !== oldSearchSeq) return;
           r.peserta.forEach((p) => {
             const b = document.createElement("button");
@@ -1828,6 +1847,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             b.textContent = p.nama + " · " + p.nip + " · " + p.unit;
             b.addEventListener("click", () => {
               $("singleNip").value = p.nip;
+              $("singleEmail").value = p.email || "";
               $("singleName").value = p.nama;
               $("singleUnit").value = p.unit;
               box.replaceChildren();
@@ -1902,7 +1922,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         b.addEventListener("click", () => openDataEdit(jenis, id));
         return b;
       }
-      async function openDataEdit(jenis, id) {
+      async function openDataEdit(jenis, id, review, master=false) {
         if (saving || importRun) return;
         const seq = ++editOpenSeq;
         editContext = null;
@@ -1913,14 +1933,17 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         $("dataEditReason").value = "";
         $("dataEditMessage").textContent = "Memuat data…";
         $("dataEditSave").disabled = true;
-        $("dataEditTitle").textContent = "Edit " + jenis + " · " + id;
+        $("dataEditTitle").textContent = (review==='petugas_kelas'?'Ajukan koreksi':review?'Riwayat':'Edit '+jenis)+" · "+id;
+        $("dataEditSave").hidden=review==='admin_pelatihan';
+        $("dataEditReason").closest('.field').hidden=review==='admin_pelatihan';
+        $("dataEditSave").textContent=review==='petugas_kelas'?'Ajukan koreksi':'Simpan';
         $("dataEditDialog").classList.remove("hidden");
         if (!$("dataEditDialog").open) $("dataEditDialog").showModal();
         try {
-          const r = await rpc("muatEditDataIndex", jenis, id);
+          const r = review?await rpc("muatKoreksiPesertaT5",id,master):await rpc("muatEditDataIndex", jenis, id);
           if (seq !== editOpenSeq) return;
           if (!r || !r.sukses) throw Error("Data edit tidak tersedia.");
-          editContext = r;
+          editContext = {...r,review};
           Object.entries(r.values).forEach(([key, value]) => {
             const f = document.createElement("div");
             f.className = "field";
@@ -1946,20 +1969,21 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
               input = document.createElement("input");
               input.type = key.startsWith("tanggal_")
                 ? "date"
-                : key.startsWith("jam_")
+                : key==="email"?"email":key.startsWith("jam_")
                   ? "time"
                   : "text";
               if (input.type === "time") input.step = "1";
-              input.maxLength = 200;
+              input.maxLength = key==="email"?254:200;
             }
             input.id = "dataEdit_" + key;
-            input.required = key !== "jenjang";
+            input.required = !["jenjang","nip","email"].includes(key);
+            input.readOnly=review==="admin_pelatihan";
             input.value = value;
             f.append(label, input);
             $("dataEditFields").append(f);
           });
           $("dataEditBreakPanel").classList.toggle("hidden", jenis !== "Sesi");
-          r.jeda.forEach(addEditBreak);
+          (r.jeda||[]).forEach(addEditBreak);
           $("dataEditMessage").textContent =
             "Zona waktu: " +
             r.zona +
@@ -1969,6 +1993,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
               : jenis === "Sesi"
                 ? "Perubahan jadwal/jeda memerlukan hitung ulang JP dan konfirmasi JP rencana."
                 : "Rentang tanggal harus tetap mencakup seluruh sesi.");
+          if(review)$("dataEditMessage").textContent=(r.riwayat||[]).map(x=>x.waktu+' · '+x.alasan).join(' | ')||'Belum ada riwayat perubahan.';
           $("dataEditSave").disabled = false;
         } catch (e) {
           if (seq === editOpenSeq)
@@ -2015,7 +2040,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       }
       async function saveDataEdit(e) {
         e.preventDefault();
-        if (saving || !editContext) return;
+        if (saving || !editContext || editContext.review==="admin_pelatihan") return;
         if (!editRequest) {
           const values = {};
           Object.keys(editContext.values).forEach(
@@ -2041,7 +2066,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         $("dataEditCancel").disabled = true;
         $("dataEditMessage").textContent = "Menyimpan dan memeriksa hasil…";
         try {
-          const r = await rpc("simpanEditDataIndex", editRequest);
+          const r = await rpc(editContext.review==="petugas_kelas"?"ajukanKoreksiPesertaT5":"simpanEditDataIndex", editRequest);
           if (!r || !r.sukses) throw Error("Penyimpanan belum terkonfirmasi.");
           tutupFormEdit();
           message(r.pesan, "success");
@@ -2157,6 +2182,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           {
             nomor: 1,
             nip: $("singleNip").value.trim(),
+            email: $("singleEmail").value.trim(),
             nama: $("singleName").value.trim(),
             unit: $("singleUnit").value.trim(),
             nip_angka: false,
@@ -2277,6 +2303,46 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         if(masterLoaded){masterPage=0;await loadMasterParticipants();}
       }
       let masterPage=0,masterTotal=0,masterLoading=false,masterLoaded=false,masterSequence=0;
+      function participantStatusButton(id,status){
+        const b=document.createElement('button');b.type='button';b.className='action';
+        b.textContent=status==='arsip'?'Arsipkan':'Aktifkan kembali';
+        b.addEventListener('click',async()=>{
+          const alasan=prompt('Alasan '+b.textContent.toLowerCase()+' peserta');
+          if(!alasan?.trim())return;
+          b.disabled=true;
+          try{const r=await rpc('ubahStatusOperasionalT5',{jenis:'Peserta',id,status,alasan,id_permintaan:requestIdKelola()});message(r.pesan,'success');await loadParticipants();if(masterLoaded)await loadMasterParticipants();}
+          catch(e){message(e.message,'error');}finally{b.disabled=false;}
+        });
+        return b;
+      }
+      $('loadParticipantCorrections').addEventListener('click',async()=>{
+        const list=$('participantCorrectionsList');list.textContent='Memuat pengajuan…';
+        try{
+          const result=await rpc('daftarKoreksiPesertaT5');
+          list.replaceChildren();
+          if(!result.pengajuan.length){list.textContent='Belum ada pengajuan.';return;}
+          for(const p of result.pengajuan){
+            const row=document.createElement('section');
+            const copy=document.createElement('p');
+            copy.textContent=p.sebelum.nama_pegawai+' · '+p.id_program+' / '+p.id_jenjang+' · '+p.status;
+            const changes=document.createElement('p');
+            changes.textContent=Object.keys(p.input.values).filter(k=>p.input.values[k]!==p.sebelum[k])
+              .map(k=>(editLabels[k]||k)+': '+p.sebelum[k]+' → '+p.input.values[k]).join(' · ')+' · '+p.input.alasan;
+            row.append(copy,changes);
+            if(p.status==='menunggu')for(const keputusan of ['setujui','tolak']){
+              const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=keputusan==='setujui'?'Setujui':'Tolak';
+              b.addEventListener('click',async()=>{
+                const alasan=prompt('Alasan keputusan');if(!alasan?.trim())return;
+                b.disabled=true;
+                try{const r=await rpc('putuskanKoreksiPesertaT5',{id:p.id,keputusan,alasan});message(r.pesan,'success');$('loadParticipantCorrections').click();await loadParticipants();}
+                catch(e){message(e.message,'error');}finally{b.disabled=false;}
+              });
+              row.append(b);
+            }
+            list.append(row);
+          }
+        }catch(e){list.textContent=e.message;}
+      });
       function masterControls(){
         $('searchMasterParticipants').disabled=saving||masterLoading||Boolean(importRun);
         $('previousMasterParticipants').disabled=saving||masterLoading||masterPage===0;
@@ -2287,7 +2353,12 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         if(importRun)return;const seq=++masterSequence;masterLoading=true;masterLoaded=true;masterControls();
         try{const r=await rpc('muatMasterPesertaHapusIndex',$('masterParticipantSearch').value,masterPage);if(seq!==masterSequence)return;if(!r||!r.sukses)throw Error('Identitas belum dapat dimuat.');
           masterTotal=r.total;$('masterParticipantsBody').replaceChildren();
-          r.peserta.forEach(p=>{const row=document.createElement('tr'),action=cell(''),name=cell(p.nama+' · '+p.id);if(p.program){action.textContent='Masih digunakan; hapus pendaftaran per program terlebih dahulu.';}else action.append(deleteButton('Peserta',p.id,'Hapus identitas'));row.append(name,cell(p.nip),cell(p.unit),cell(p.program),action);$('masterParticipantsBody').append(row);});
+          r.peserta.forEach(p=>{const row=document.createElement('tr'),action=cell(''),name=cell(p.nama+' · '+p.id);if(p.program){action.textContent='Memiliki keikutsertaan. ';}else action.append(deleteButton('Peserta',p.id,'Hapus identitas'));action.append(participantStatusButton(p.id,p.diarsipkan?'aktif':'arsip'));
+            if(window.panitiaIdentity?.peran==='admin_pelatihan'){
+              const history=document.createElement('button');history.type='button';history.className='action';history.textContent='Riwayat';
+              history.addEventListener('click',()=>openDataEdit('Peserta',p.id,'admin_pelatihan',true));action.append(history);
+            }
+            row.append(name,cell(p.nip),cell(p.unit),cell(p.program),action);$('masterParticipantsBody').append(row);});
           $('masterParticipantCount').textContent=r.total+' identitas sesuai pencarian · halaman '+(masterPage+1)+' dari '+Math.max(1,Math.ceil(r.total/50));
         }catch(e){if(seq===masterSequence)$('masterParticipantCount').textContent=e.message||'Pencarian gagal.';}
         finally{if(seq===masterSequence){masterLoading=false;masterControls();updateDeleteControls();}}

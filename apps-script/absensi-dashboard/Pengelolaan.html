@@ -1850,6 +1850,17 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             selectManageProgram($("program").value, s.id),
           );
           actions.append(b, editButton("Sesi", s.id));
+          if(s.dibatalkan){const state=document.createElement('span');state.textContent='Dibatalkan';actions.append(state);}
+          else{
+            const cancel=document.createElement('button');cancel.type='button';cancel.className='action';cancel.textContent='Batalkan sesi';
+            cancel.addEventListener('click',async()=>{
+              const alasan=prompt('Alasan pembatalan sesi');if(!alasan?.trim())return;
+              cancel.disabled=true;
+              try{await rpc('ubahStatusOperasionalT5',{jenis:'Sesi',id:s.id,status:'dibatalkan',alasan,id_permintaan:crypto.randomUUID()});await refreshAfterEdit();}
+              catch(e){message(e.message,'error');}finally{cancel.disabled=false;}
+            });
+            actions.append(cancel);
+          }
           tr.append(
             name,
             cell(s.tanggal + " · " + s.mulai + "–" + s.selesai),

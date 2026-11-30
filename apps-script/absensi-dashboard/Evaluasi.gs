@@ -11,7 +11,7 @@ function bukuEvaluasi_(pending){
 function tabelEvaluasi_(name,book){
  if(!['Pengajar_Sesi','Evaluasi_Peserta','Evaluasi_Pengajar','Evaluasi_Peserta_Panitia'].includes(name))throw Error('Tabel evaluasi tidak tersedia.');book=book||bukuEvaluasi_();const sheet=typeof sheetBacaanPermintaan_==='function'?sheetBacaanPermintaan_(book,name):book.getSheetByName(name);if(!sheet)throw Error('Tab '+name+' tidak tersedia.');
  const schema=skemaEvaluasi_(),v=typeof nilaiSheetPermintaan_==='function'?nilaiSheetPermintaan_(sheet,book.getId()):sheet.getDataRange().getValues(),f=typeof nilaiSheetPermintaan_==='function'?nilaiSheetPermintaan_(sheet,book.getId(),true):sheet.getDataRange().getFormulas(),header=(v[0]||[]).map(teksAkses_);if(v.length>10001||header.length!==schema.length||schema.some((k,i)=>header[i]!==k)||f.some(r=>r.some(Boolean)))throw Error('Struktur/formula/ukuran '+name+' tidak sesuai.');
- const requests=new Set(),events=new Set();return {sheet,records:v.slice(1).filter(r=>r.some(x=>x!==''&&x!=null)).map(r=>{const d=Object.fromEntries(header.map((k,i)=>[k,r[i]]));if(!d.id_event||events.has(d.id_event)||!d.id_permintaan||requests.has(d.id_permintaan))throw Error('ID jurnal evaluasi kosong/duplikat.');events.add(d.id_event);requests.add(d.id_permintaan);let p;try{p=JSON.parse(d.payload);}catch(e){throw Error('Isi jurnal evaluasi tidak dapat dibaca.');}if(p.schema!==1||p.id_sesi!==d.id_sesi)throw Error('Relasi jurnal evaluasi tidak sesuai.');return Object.assign(d,{data:p});})};
+ const requests=new Set(),events=new Set();return {sheet,records:v.slice(1).filter(r=>r.some(x=>x!==''&&x!=null)).map(r=>{const d=Object.fromEntries(header.map((k,i)=>[k,r[i]]));if(!d.id_event||events.has(d.id_event)||!d.id_permintaan||requests.has(d.id_permintaan))throw Error('ID jurnal evaluasi kosong/duplikat.');events.add(d.id_event);requests.add(d.id_permintaan);let p;try{p=JSON.parse(d.payload);}catch(e){throw Error('Isi jurnal evaluasi tidak dapat dibaca.');}if((p.schema!==1&&!(name==='Pengajar_Sesi'&&p.schema===2))||p.id_sesi!==d.id_sesi)throw Error('Relasi jurnal evaluasi tidak sesuai.');return Object.assign(d,{data:p});})};
 }
 function tulisEvaluasi_(name,request,signature,payload){
  const t=tabelEvaluasi_(name);if(t.records.length>=9999)throw Error('Jurnal evaluasi hampir penuh. Hubungi pemilik.');const event={id_event:'EV-'+Utilities.getUuid(),id_permintaan:request,signature,id_sesi:payload.id_sesi,payload:JSON.stringify(payload),oleh:konteksSesiPanitia_.email,waktu:new Date()};
@@ -36,34 +36,97 @@ function siapkanSpreadsheetEvaluasi(d){
  }finally{lock.releaseLock();}
 }
 function petaPengajarSesi_(records){
- const cfg=konfigurasiEvaluasi_();if(!cfg)return new Map();const map=new Map();(records||tabelEvaluasi_('Pengajar_Sesi').records).forEach(e=>{const p=e.data;if(!p.after||p.after.id_sesi!==e.id_sesi)throw Error('Penugasan pengajar tidak valid.');map.set(e.id_sesi,Object.assign({},p.after,{versi:e.id_event}));});return map;
+ if(!konfigurasiEvaluasi_())return new Map();
+ const map=new Map();
+ for(const e of records||tabelEvaluasi_('Pengajar_Sesi').records){
+  const p=e.data,a=p.after;
+  if(!a||a.id_sesi!==e.id_sesi)throw Error('Penugasan pengajar tidak valid.');
+  if(p.schema===2){
+   const list=a.pengajar;
+   if(!Array.isArray(list)||list.length>6||new Set(list.map(t=>t?.id_pengajar)).size!==list.length||
+      list.some(t=>!t?.id_pengajar||!['utama','pendamping'].includes(t.peran))||
+      list.filter(t=>t.peran==='utama').length!==(list.length?1:0))throw Error('Daftar pengajar tidak valid.');
+   const primary=list.find(t=>t.peran==='utama');
+   map.set(e.id_sesi,{...a,id_pengajar:primary?.id_pengajar||'',nama_pengajar:primary?.nama_pengajar||'',
+     status:primary?'aktif':'nonaktif',versi:e.id_event});
+  }else{
+   // Keep the legacy shape because it contributes to existing source-version hashes.
+   map.set(e.id_sesi,{...a,versi:e.id_event});
+  }
+ }
+ return map;
 }
+function daftarPengajarSesi_(a){
+ if(!a||a.status!=='aktif')return [];
+ return a.pengajar||[{id_pengajar:a.id_pengajar,nama_pengajar:a.nama_pengajar,peran:'utama'}];
+}
+function sesiSumberEvaluasi_(s){
+ const {status_sesi,...source}=s;
+ return source;
+}
+function sesiDibatalkan_(s){return teksAkses_(s?.status_sesi).toLowerCase()==='dibatalkan';}
 function namaPengajarRingkasan_(sesi){
  const a=petaPengajarSesi_().get(teksAkses_(sesi.id_sesi));
- return a&&a.status==='aktif'&&a.id_program===teksAkses_(sesi.id_program)&&a.id_jenjang===teksAkses_(sesi.id_jenjang)?teksAkses_(a.nama_pengajar)||'Belum ditetapkan':'Belum ditetapkan';
+ return a&&a.status==='aktif'&&a.id_program===teksAkses_(sesi.id_program)&&a.id_jenjang===teksAkses_(sesi.id_jenjang)?daftarPengajarSesi_(a).map(t=>teksAkses_(t.nama_pengajar)).filter(Boolean).join(', ')||'Belum ditetapkan':'Belum ditetapkan';
 }
 function sesiPengajarAktif_(uid){
  const map=petaPengajarSesi_(),ss=databaseAkses_().getSheetByName('Sesi');if(!ss)return [];const values=ss.getDataRange().getValues(),h=values[0].map(teksAkses_);if(!['id_sesi','id_program','id_jenjang','nama_sesi'].every(k=>h.includes(k)))throw Error('Struktur sesi/Jenjang belum siap.');const seen=new Set();
- return values.slice(1).filter(r=>r.some(v=>v!==''&&v!=null)).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]]))).filter(s=>{const id=teksAkses_(s.id_sesi);if(seen.has(id))throw Error('ID sesi duplikat.');seen.add(id);const a=map.get(id);return a&&a.id_pengajar===uid&&a.status==='aktif'&&a.id_program===teksAkses_(s.id_program)&&a.id_jenjang===teksAkses_(s.id_jenjang);}).map(s=>({id_sesi:teksAkses_(s.id_sesi),id_program:teksAkses_(s.id_program),id_jenjang:teksAkses_(s.id_jenjang),nama:teksAkses_(s.nama_sesi)}));
+ return values.slice(1).filter(r=>r.some(v=>v!==''&&v!=null)).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]]))).filter(s=>{const id=teksAkses_(s.id_sesi);if(seen.has(id))throw Error('ID sesi duplikat.');seen.add(id);const a=map.get(id);return !sesiDibatalkan_(s)&&daftarPengajarSesi_(a).some(t=>t.id_pengajar===uid)&&a.id_program===teksAkses_(s.id_program)&&a.id_jenjang===teksAkses_(s.id_jenjang);}).map(s=>({id_sesi:teksAkses_(s.id_sesi),id_program:teksAkses_(s.id_program),id_jenjang:teksAkses_(s.id_jenjang),nama:teksAkses_(s.nama_sesi)}));
 }
 function pengajarTerdaftar_(uid){const dir=direktoriAkses_(bukuAkses_()),u=dir.pengguna.records.find(r=>r.data.id_pengguna===uid);if(!u||!peranEfektifAkses_(dir,u.data).includes('pengajar')||u.data.status!=='aktif')throw Error('Pilih akun Pengajar aktif yang telah didaftarkan.');return u.data;}
 function muatKelolaPengajar_(){
- adminEvaluasi_();const cfg=konfigurasiEvaluasi_();const dir=direktoriAkses_(bukuAkses_());return {sukses:true,siap:!!cfg&&cfg.status==='SIAP',sesi:tabelIndex_('Sesi',['id_sesi','id_program','nama_sesi']).records.map(s=>({id:teksAkses_(s.id_sesi),label:teksAkses_(s.nama_sesi)+' · '+teksAkses_(s.id_program)+' · '+teksAkses_(s.id_jenjang),id_program:teksAkses_(s.id_program),id_jenjang:teksAkses_(s.id_jenjang)})),pengajar:dir.pengguna.records.filter(r=>peranEfektifAkses_(dir,r.data).includes('pengajar')&&r.data.status==='aktif').map(r=>({id:r.data.id_pengguna,nama:r.data.nama,email:r.data.email_google})),penugasan:cfg&&cfg.status==='SIAP'?[...petaPengajarSesi_().values()]:[]};
+ adminEvaluasi_();const cfg=konfigurasiEvaluasi_();const dir=direktoriAkses_(bukuAkses_());return {sukses:true,siap:!!cfg&&cfg.status==='SIAP',sesi:tabelIndex_('Sesi',['id_sesi','id_program','nama_sesi']).records.filter(s=>!sesiDibatalkan_(s)).map(s=>({id:teksAkses_(s.id_sesi),label:teksAkses_(s.nama_sesi)+' · '+teksAkses_(s.id_program)+' · '+teksAkses_(s.id_jenjang),id_program:teksAkses_(s.id_program),id_jenjang:teksAkses_(s.id_jenjang)})),pengajar:dir.pengguna.records.filter(r=>peranEfektifAkses_(dir,r.data).includes('pengajar')&&r.data.status==='aktif').map(r=>({id:r.data.id_pengguna,nama:r.data.nama,email:r.data.email_google})),penugasan:cfg&&cfg.status==='SIAP'?[...petaPengajarSesi_().values()]:[]};
 }
 function tetapkanPengajarSesi_(d){
  adminEvaluasi_();d=d||{};const request=permintaanEvaluasi_(d.id_permintaan),lock=LockService.getScriptLock();lock.waitLock(30000);
  try{
-  pastikanTidakAdaHapusTertunda_();bukuEvaluasi_();const s=barisTargetAkses_('Sesi','id_sesi',d.id_sesi),uid=teksAkses_(d.id_pengajar),alasan=teksAkses_(d.alasan)||'Penetapan pengajar sesi melalui Pengelolaan.';if(alasan.length>1000)throw Error('Catatan penugasan maksimal 1.000 karakter.');const u=uid?pengajarTerdaftar_(uid):null;
-  const input={id_sesi:teksAkses_(s.id_sesi),id_pengajar:uid,versi:teksAkses_(d.versi),alasan},signature=hashAkses_(serialAkses_([konteksSesiPanitia_.id,input])),table=tabelEvaluasi_('Pengajar_Sesi'),retry=table.records.find(r=>r.id_permintaan===request);
+  pastikanTidakAdaHapusTertunda_();bukuEvaluasi_();
+  const sessions=tabelIndex_('Sesi',['id_sesi','id_program','id_jenjang']).records;
+  const targets=sessions.filter(r=>teksAkses_(r.id_sesi)===teksAkses_(d.id_sesi)),s=targets[0];
+  if(targets.length!==1||sesiDibatalkan_(s))throw Error('Sesi tidak tersedia untuk penugasan.');
+  const legacy=d.pengajar===undefined,uid=teksAkses_(d.id_pengajar),raw=legacy?(uid?[{id_pengajar:uid,peran:'utama'}]:[]):d.pengajar;
+  if(!Array.isArray(raw)||raw.length>6)throw Error('Maksimal satu Pengajar Utama dan lima Pendamping.');
+  const roles=raw.map(t=>({id_pengajar:teksAkses_(t?.id_pengajar),peran:teksAkses_(t?.peran)}));
+  if(new Set(roles.map(t=>t.id_pengajar)).size!==roles.length||roles.some(t=>!t.id_pengajar||!['utama','pendamping'].includes(t.peran))||
+     roles.filter(t=>t.peran==='utama').length!==(roles.length?1:0))throw Error('Pilih satu Pengajar Utama dan Pendamping yang berbeda.');
+  const alasan=teksAkses_(d.alasan);
+  if(alasan.length>1000)throw Error('Catatan penugasan maksimal 1.000 karakter.');
+  const legacyReason=alasan||'Penetapan pengajar sesi melalui Pengelolaan.';
+  const id_sesi=teksAkses_(s.id_sesi),versi=teksAkses_(d.versi);
+  const input=legacy?{id_sesi,id_pengajar:uid,versi,alasan:legacyReason}:{id_sesi,pengajar:roles,versi,alasan};
+  const signature=hashAkses_(serialAkses_([konteksSesiPanitia_.id,input])),table=tabelEvaluasi_('Pengajar_Sesi');
+  const retry=table.records.find(r=>r.id_permintaan===request);
   if(retry){if(retry.signature!==signature)throw Error('ID permintaan telah dipakai untuk penugasan berbeda.');return {sukses:true,pesan:'Penugasan sebelumnya sudah tersimpan.'};}
-  const old=petaPengajarSesi_().get(input.id_sesi);if((old&&old.versi||'')!==input.versi)throw Error('Penugasan berubah. Muat ulang sebelum menyimpan.');
-  const after={id_sesi:input.id_sesi,id_program:teksAkses_(s.id_program),id_jenjang:teksAkses_(s.id_jenjang),id_pengajar:uid,nama_pengajar:u?teksAkses_(u.nama):'',status:uid?'aktif':'nonaktif'};
-  tulisEvaluasi_('Pengajar_Sesi',request,signature,{schema:1,id_sesi:input.id_sesi,before:old||null,after,alasan});return {sukses:true,pesan:'Pengajar sesi tersimpan. Akses mengikuti penugasan terbaru.'};
+  const assignments=petaPengajarSesi_(table.records),old=assignments.get(id_sesi);
+  if((old?.versi||'')!==versi)throw Error('Penugasan berubah. Muat ulang sebelum menyimpan.');
+  const pengajar=roles.map(t=>({...t,nama_pengajar:teksAkses_(pengajarTerdaftar_(t.id_pengajar).nama)}));
+  const zona=databaseAkses_().getSpreadsheetTimeZone();
+  const overlaps=sessions.filter(other=>{
+   if(other===s||sesiDibatalkan_(other))return false;
+   const a=assignments.get(teksAkses_(other.id_sesi));
+   return daftarPengajarSesi_(a).some(t=>roles.some(r=>r.id_pengajar===t.id_pengajar))&&
+     tanggalPengajar_(other.tanggal_sesi,zona)===tanggalPengajar_(s.tanggal_sesi,zona)&&
+     jamBentrokPengajar_(s,other,zona);
+  }).map(x=>teksAkses_(x.nama_sesi)||teksAkses_(x.id_sesi));
+  if(overlaps.length&&!alasan)return {sukses:false,benturan:overlaps,pesan:'Jadwal bertabrakan dengan '+overlaps.join(', ')+'. Isi alasan untuk menyimpan.'};
+  const after={id_sesi,id_program:teksAkses_(s.id_program),id_jenjang:teksAkses_(s.id_jenjang),pengajar};
+  tulisEvaluasi_('Pengajar_Sesi',request,signature,{schema:2,id_sesi,before:old||null,after,alasan:legacyReason,benturan:overlaps});
+  return {sukses:true,pesan:'Pengajar sesi tersimpan.'};
  }finally{lock.releaseLock();}
+}
+function tanggalPengajar_(value,zona){return value instanceof Date?formatTanggalBacaan_(value,zona,'yyyy-MM-dd'):teksAkses_(value);}
+function jamBentrokPengajar_(a,b,zona){
+ function minutes(v){
+  const t=v instanceof Date?Utilities.formatDate(v,zona,'HH:mm'):teksAkses_(v).replace('.',':');
+  const m=/^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(t);
+  return m&&+m[1]<24&&+m[2]<60?+m[1]*60+ +m[2]:NaN;
+ }
+ const startA=minutes(a.jam_mulai),endA=minutes(a.jam_selesai),startB=minutes(b.jam_mulai),endB=minutes(b.jam_selesai);
+ return startA<endA&&startB<endB&&startA<endB&&startB<endA;
 }
 function tambahSesiPengajar_(d){
  if(!d||!teksAkses_(d.id_pengajar))return tambahSesiIndex(d);adminEvaluasi_();bukuEvaluasi_();pengajarTerdaftar_(teksAkses_(d.id_pengajar));const result=tambahSesiIndex(d);
- try{const old=petaPengajarSesi_().get(result.id_sesi);if(old&&old.status==='aktif'&&old.id_pengajar===d.id_pengajar)return result;tetapkanPengajarSesi_({id_sesi:result.id_sesi,id_pengajar:d.id_pengajar,versi:old&&old.versi||'',alasan:'Penugasan saat pembuatan sesi.',id_permintaan:'sesi_pengajar_'+hashAkses_(d.id_permintaan).slice(0,40)});return result;}
+ try{const old=petaPengajarSesi_().get(result.id_sesi);if(old&&old.status==='aktif'&&old.id_pengajar===d.id_pengajar)return result;const saved=tetapkanPengajarSesi_({id_sesi:result.id_sesi,id_pengajar:d.id_pengajar,versi:old&&old.versi||'',alasan:teksAkses_(d.alasan_pengajar),id_permintaan:'sesi_pengajar_'+hashAkses_(d.id_permintaan).slice(0,40)});if(!saved.sukses)throw Error(saved.pesan);return result;}
  catch(e){return Object.assign({},result,{pengajar_tertunda:true,pesan:result.pesan+' Sesi sudah dibuat, tetapi pengajar belum terpasang: '+e.message+' Gunakan Kelola Pengajar Sesi; jangan membuat sesi yang sama lagi.'});}
 }
 function kunciNilaiEvaluasi_(uid,sid,kid){return JSON.stringify([uid,sid,kid]);}
@@ -71,13 +134,33 @@ function petaNilaiEvaluasi_(records){
  const map=new Map();(records||tabelEvaluasi_('Evaluasi_Peserta').records).forEach(e=>{if(!Array.isArray(e.data.items))throw Error('Jurnal nilai tidak valid.');e.data.items.forEach(item=>{const a=item.after;if(!a||a.id_sesi!==e.id_sesi||a.rubrik!=='peserta-sesi-v1'||!a.id_pengajar||!a.id_keikutsertaan||aspekEvaluasi_().some(k=>!Number.isInteger(a.skor&&a.skor[k.id])||a.skor[k.id]<1||a.skor[k.id]>5))throw Error('Relasi/rubrik/skor nilai tidak valid.');map.set(kunciNilaiEvaluasi_(a.id_pengajar,a.id_sesi,a.id_keikutsertaan),Object.assign({},a,{versi:e.id_event,waktu:e.waktu instanceof Date?e.waktu.toISOString():teksAkses_(e.waktu)}));});});return map;
 }
 function konteksEvaluasiSesi_(id,menulis){
- const s=wajibSesiTargetAkses_(id),assignment=petaPengajarSesi_().get(teksAkses_(s.id_sesi))||{id_sesi:teksAkses_(s.id_sesi),id_program:teksAkses_(s.id_program),id_jenjang:teksAkses_(s.id_jenjang),id_pengajar:'',nama_pengajar:'Belum ditetapkan',status:'nonaktif',versi:''};
+ const s=wajibSesiTargetAkses_(id);
+ if(sesiDibatalkan_(s)&&menulis)throw Error('Sesi dibatalkan.');
+ const assignment=petaPengajarSesi_().get(teksAkses_(s.id_sesi))||{id_sesi:teksAkses_(s.id_sesi),id_program:teksAkses_(s.id_program),id_jenjang:teksAkses_(s.id_jenjang),id_pengajar:'',nama_pengajar:'Belum ditetapkan',status:'nonaktif',versi:''};
  if((menulis||pengajarDalamKonteksAkses_())&&assignment.status!=='aktif')throw Error('Sesi belum memiliki Pengajar aktif.');
- const registered=direktoriAkses_(bukuAkses_()).pengguna.records.find(r=>r.data.id_pengguna===assignment.id_pengajar),teacher=menulis?pengajarTerdaftar_(assignment.id_pengajar):{id_pengguna:assignment.id_pengajar,nama:registered?registered.data.nama:assignment.nama_pengajar||'Belum ditetapkan'};
- if(pengajarDalamKonteksAkses_()&&assignment.id_pengajar!==konteksSesiPanitia_.id)throw Error('AKSES_DITOLAK: Sesi bukan penugasan mengajar Anda.');
+ const assigned=daftarPengajarSesi_(assignment);
+ const participant=pengajarDalamKonteksAkses_()?assigned.find(t=>t.id_pengajar===konteksSesiPanitia_.id):assigned[0];
+ if(pengajarDalamKonteksAkses_()&&!participant)throw Error('AKSES_DITOLAK: Sesi bukan penugasan mengajar Anda.');
+ const uid=participant?.id_pengajar||'';
+ const registered=direktoriAkses_(bukuAkses_()).pengguna.records.find(r=>r.data.id_pengguna===uid);
+ const teacher=menulis?pengajarTerdaftar_(uid):{id_pengguna:uid,nama:registered?.data.nama||participant?.nama_pengajar||'Belum ditetapkan'};
  const memberships=tabelIndex_('Keikutsertaan',['id_keikutsertaan','id_program','id_jenjang','id_peserta','status_keikutsertaan']).records.filter(k=>sesuaiJenjang_(s,k)&&teksAkses_(k.status_keikutsertaan).toLowerCase()==='terdaftar'),people=tabelIndex_('Peserta',['id_peserta','nama_pegawai']).records,seen=new Set();
- const peserta=memberships.map(k=>{if(seen.has(teksAkses_(k.id_keikutsertaan)))throw Error('Keikutsertaan duplikat.');seen.add(teksAkses_(k.id_keikutsertaan));const p=people.filter(p=>p.id_peserta===k.id_peserta);if(p.length!==1)throw Error('Identitas peserta hilang/duplikat.');return {id_keikutsertaan:teksAkses_(k.id_keikutsertaan),id_peserta:teksAkses_(k.id_peserta),nama:teksAkses_(p[0].nama_pegawai),unit:teksAkses_(k.unit_kerja_saat_pelatihan)};});
- if(peserta.length>1000)throw Error('Maksimal 1.000 peserta per sesi.');const version=hashAkses_(serialAkses_([s,assignment,memberships,peserta]));return {s,assignment,teacher,peserta,version};
+ const peopleById=new Map(),archived=new Set();
+ for(const p of people){
+  const pid=teksAkses_(p.id_peserta);
+  if(peopleById.has(pid))peopleById.set(pid,null);else peopleById.set(pid,p);
+  if(pesertaDiarsipkan_(p))archived.add(pid);
+ }
+ const roster=memberships.map(k=>{
+  const id=teksAkses_(k.id_keikutsertaan),pid=teksAkses_(k.id_peserta),p=peopleById.get(pid);
+  if(seen.has(id))throw Error('Keikutsertaan duplikat.');seen.add(id);
+  if(!p)throw Error('Identitas peserta hilang/duplikat.');
+  return {id_keikutsertaan:id,id_peserta:pid,nama:teksAkses_(p.nama_pegawai),unit:teksAkses_(k.unit_kerja_saat_pelatihan)};
+ });
+ if(roster.length>1000)throw Error('Maksimal 1.000 peserta per sesi.');
+ const version=hashAkses_(serialAkses_([sesiSumberEvaluasi_(s),assignment,memberships,roster]));
+ const peserta=menulis||pengajarDalamKonteksAkses_()?roster.filter(p=>!archived.has(p.id_peserta)):roster;
+ return {s,assignment,teacher,peserta,version};
 }
 function muatEvaluasiPesertaSesi_(id){
  if(!konteksSesiPanitia_||!['admin_pelatihan','pengajar'].includes(konteksSesiPanitia_.peran))throw Error('AKSES_DITOLAK: Evaluasi hanya untuk Pengajar dan Admin.');
@@ -189,16 +272,35 @@ async function evaluasiPengajar(){
   const host=el('div');host.className='evaluasi-ui';app.append(host);const panel=el('dialog');panel.id='kelolaPengajarSesi';panel.className='evaluasi-dialog pengajar-dialog';panel.setAttribute('aria-labelledby','pengajarSesiTitle');host.append(panel);
   const open=el('button','Pengajar Sesi');open.id='openPengajarSesi';open.type='button';open.className='btn';open.setAttribute('aria-haspopup','dialog');open.setAttribute('aria-controls',panel.id);addSession.before(open);
   const head=el('div');head.className='evaluasi-head';const title=el('h2','Pengajar Sesi');title.id='pengajarSesiTitle';const close=closeIcon('Tutup pengajar sesi');close.id='closePengajarSesi';head.append(title,close);
-  const info=el('p','Setiap sesi memiliki satu pengajar. Daftarkan akun berperan Pengajar melalui Manajemen Akses.');info.id='pengajarSesiInfo';info.setAttribute('role','status');
+  const info=el('p','Tetapkan satu Pengajar Utama dan hingga lima Pendamping.');info.id='pengajarSesiInfo';info.setAttribute('role','status');
   const form=el('form');form.className='pengajar-form';const selectSession=el('select'),selectTeacher=el('select'),submit=el('button','Simpan Pengajar Sesi'),refresh=el('button','Muat Ulang Pengajar');refresh.type='button';selectSession.id='pengajarSesiTarget';selectSession.required=true;selectTeacher.id='pengajarSesiUser';submit.id='savePengajarSesi';submit.className='primary';
-  const label=(text,id)=>{const l=el('label',text);l.htmlFor=id;return l;};const actions=el('div');actions.className='evaluasi-actions';actions.append(refresh,submit);form.append(label('Sesi',selectSession.id),selectSession,label('Pengajar',selectTeacher.id),selectTeacher,el('p','Pilih Tanpa pengajar untuk melepas penugasan sesi.'),actions);panel.append(head,info,form);
+  const label=(text,id)=>{const l=el('label',text);l.htmlFor=id;return l;};
+  form.append(label('Sesi',selectSession.id),selectSession,label('Pengajar Utama',selectTeacher.id),selectTeacher);
+  const companions=Array.from({length:5},(_,i)=>{const field=el('select');field.id='pengajarPendamping'+i;form.append(label('Pendamping '+(i+1),field.id),field);return field;});
+  const reason=el('textarea');reason.id='pengajarAlasan';reason.maxLength=1000;
+  const actions=el('div');actions.className='evaluasi-actions';actions.append(refresh,submit);
+  form.append(label('Alasan jika jadwal bentrok',reason.id),reason,actions);panel.append(head,info,form);
   let state=null,work=false,request=null;
-  function controls(){open.disabled=work||addSession.disabled;close.disabled=work;refresh.disabled=work;submit.disabled=work||!state||!state.siap||!selectSession.value;selectSession.disabled=work;selectTeacher.disabled=work||!state||!state.siap;}
+  function controls(){open.disabled=work||addSession.disabled;close.disabled=work;refresh.disabled=work;submit.disabled=work||!state||!state.siap||!selectSession.value;selectSession.disabled=work;[selectTeacher,...companions,reason].forEach(f=>f.disabled=work||!state||!state.siap);}
   function options(select,list,placeholder){select.replaceChildren();const blank=el('option',placeholder);blank.value='';select.append(blank);list.forEach(x=>{const o=el('option',x.label);o.value=x.id;select.append(o);});}
-  function update(){const old=state&&state.penugasan.find(a=>a.id_sesi===selectSession.value);selectTeacher.value=old&&old.status==='aktif'?old.id_pengajar:'';if(old)info.textContent='Pengajar tercatat: '+(old.nama_pengajar||'Belum ditetapkan')+' · '+old.status+(old.id_pengajar&&!state.pengajar.some(p=>p.id===old.id_pengajar)?' (akun Pengajar tidak aktif)':'');request=null;controls();}
-  async function refreshData(){if(work)return;work=true;controls();info.textContent='Memuat sesi dan pengajar…';const selected=selectSession.value;try{state=await send('muatKelolaPengajar',[]);info.textContent=state.siap?'Pilih sesi dan satu Pengajar. Penugasan baru berlaku pada permintaan berikutnya.':'Pemilik perlu membuka spreadsheet utama → Manajemen Pelatihan → Penyiapan Evaluasi Peserta.';const sessions=state.sesi.filter(s=>s.id_program===program.value);options(selectSession,sessions,'Pilih sesi');selectSession.value=sessions.some(s=>s.id===selected)?selected:sessions.length===1?sessions[0].id:'';options(selectTeacher,state.pengajar.map(p=>({id:p.id,label:p.nama+' · '+p.email})),'Tanpa pengajar');let field=document.getElementById('sessionTeacher');if(!field){const wrap=el('div');wrap.className='field wide';field=el('select');field.id='sessionTeacher';wrap.append(label('Pengajar sesi',field.id),field);document.querySelector('#sessionForm .dialog-fields').append(wrap);}const draft=field.value;options(field,(state.siap?state.pengajar:[]).map(p=>({id:p.id,label:p.nama+' · '+p.email})),state.siap?'Tetapkan nanti':'Siapkan file penilaian terlebih dahulu');if(state.pengajar.some(p=>p.id===draft))field.value=draft;field.disabled=!state.siap;update();}catch(e){info.textContent=e.message;}finally{work=false;controls();}}
+  function update(){const old=state&&state.penugasan.find(a=>a.id_sesi===selectSession.value);const assigned=old?.pengajar||(old?.id_pengajar?[{id_pengajar:old.id_pengajar,nama_pengajar:old.nama_pengajar,peran:'utama'}]:[]);
+   const secondary=assigned.filter(t=>t.peran==='pendamping');
+   function restore(field,t){
+    if(t&&![...field.options].some(o=>o.value===t.id_pengajar)){
+     const option=el('option',t.nama_pengajar+' (akun tidak aktif)');option.value=t.id_pengajar;field.append(option);
+    }
+    field.value=t?.id_pengajar||'';
+   }
+   restore(selectTeacher,assigned.find(t=>t.peran==='utama'));
+   companions.forEach((field,i)=>restore(field,secondary[i]));
+   reason.value='';request=null;controls();}
+  async function refreshData(){if(work)return;work=true;controls();info.textContent='Memuat sesi dan pengajar…';const selected=selectSession.value;try{state=await send('muatKelolaPengajar',[]);info.textContent=state.siap?'Pilih sesi dan susun daftar pengajar.':'Pemilik perlu membuka spreadsheet utama → Manajemen Pelatihan → Penyiapan Evaluasi Peserta.';const sessions=state.sesi.filter(s=>s.id_program===program.value);options(selectSession,sessions,'Pilih sesi');selectSession.value=sessions.some(s=>s.id===selected)?selected:sessions.length===1?sessions[0].id:'';options(selectTeacher,state.pengajar.map(p=>({id:p.id,label:p.nama+' · '+p.email})),'Tanpa pengajar');companions.forEach(f=>options(f,state.pengajar.map(p=>({id:p.id,label:p.nama+' · '+p.email})),'Tanpa pendamping'));let field=document.getElementById('sessionTeacher');if(!field){const wrap=el('div');wrap.className='field wide';field=el('select');field.id='sessionTeacher';wrap.append(label('Pengajar sesi',field.id),field);document.querySelector('#sessionForm .dialog-fields').append(wrap);}const draft=field.value;options(field,(state.siap?state.pengajar:[]).map(p=>({id:p.id,label:p.nama+' · '+p.email})),state.siap?'Tetapkan nanti':'Siapkan file penilaian terlebih dahulu');if(state.pengajar.some(p=>p.id===draft))field.value=draft;field.disabled=!state.siap;update();}catch(e){info.textContent=e.message;}finally{work=false;controls();}}
   open.addEventListener('click',()=>{if(work||open.disabled)return;panel.showModal();refreshData();});close.addEventListener('click',()=>{if(!work)panel.close();});panel.addEventListener('cancel',e=>{if(work)e.preventDefault();});
-  form.addEventListener('input',()=>request=null);selectSession.addEventListener('change',update);refresh.addEventListener('click',refreshData);form.addEventListener('submit',async e=>{e.preventDefault();if(work||!state||!selectSession.value)return;const old=state.penugasan.find(a=>a.id_sesi===selectSession.value);if(!request)request={id_sesi:selectSession.value,id_pengajar:selectTeacher.value,versi:old&&old.versi||'',id_permintaan:crypto.randomUUID().replace(/-/g,'_')};work=true;controls();info.textContent='Menyimpan pengajar sesi…';try{const r=await send('tetapkanPengajarSesi',[request]);request=null;work=false;await refreshData();info.textContent=r.pesan;}catch(e){info.textContent=e.message;}finally{work=false;controls();}});
+  form.addEventListener('input',()=>request=null);selectSession.addEventListener('change',update);refresh.addEventListener('click',refreshData);form.addEventListener('submit',async e=>{e.preventDefault();if(work||!state||!selectSession.value)return;const old=state.penugasan.find(a=>a.id_sesi===selectSession.value);if(!request){
+   const pengajar=companions.filter(f=>f.value).map(f=>({id_pengajar:f.value,peran:'pendamping'}));
+   if(selectTeacher.value)pengajar.unshift({id_pengajar:selectTeacher.value,peran:'utama'});
+   request={id_sesi:selectSession.value,pengajar,alasan:reason.value.trim(),versi:old?.versi||'',id_permintaan:crypto.randomUUID().replace(/-/g,'_')};
+  }work=true;controls();info.textContent='Menyimpan pengajar sesi…';try{const r=await send('tetapkanPengajarSesi',[request]);if(!r.sukses){info.textContent=r.pesan;reason.disabled=false;reason.focus();return;}request=null;work=false;await refreshData();info.textContent=r.pesan;}catch(e){info.textContent=e.message;}finally{work=false;controls();}});
   new MutationObserver(controls).observe(addSession,{attributes:true,attributeFilter:['disabled']});program.addEventListener('change',controls);await refreshData();
  }
 }
@@ -240,7 +342,7 @@ function bangunRekapEvaluasi_(d,zona){
  members.forEach(k=>{const j=levels.get(text(k.id_jenjang));if(!j||text(j.id_program)!==text(k.id_program)||!people.has(text(k.id_peserta)))throw Error('Relasi keikutsertaan/Program/Jenjang/Peserta tidak sesuai.');const key=text(k.id_jenjang);if(!byLevel.has(key))byLevel.set(key,[]);byLevel.get(key).push(k);});
  function roster(s){return (byLevel.get(text(s.id_jenjang))||[]).filter(k=>norm(k.status_keikutsertaan)==='terdaftar');}
  function assignment(s){const a=assignments.get(text(s.id_sesi));return a&&a.status==='aktif'&&a.id_program===text(s.id_program)&&a.id_jenjang===text(s.id_jenjang)?a:null;}
- function version(s){const sid=text(s.id_sesi);if(!versions.has(sid)){const a=assignments.get(sid),ks=roster(s),ps=ks.map(k=>{const p=people.get(text(k.id_peserta));return {id_keikutsertaan:text(k.id_keikutsertaan),id_peserta:text(k.id_peserta),nama:text(p.nama_pegawai),unit:text(k.unit_kerja_saat_pelatihan)};});versions.set(sid,hashAkses_(serialAkses_([s,a,ks,ps])));}return versions.get(sid);}
+ function version(s){const sid=text(s.id_sesi);if(!versions.has(sid)){const a=assignments.get(sid),ks=roster(s),ps=ks.map(k=>{const p=people.get(text(k.id_peserta));return {id_keikutsertaan:text(k.id_keikutsertaan),id_peserta:text(k.id_peserta),nama:text(p.nama_pegawai),unit:text(k.unit_kerja_saat_pelatihan)};});versions.set(sid,hashAkses_(serialAkses_([sesiSumberEvaluasi_(s),a,ks,ps])));}return versions.get(sid);}
  function identitas(s,k,p,a,snap){snap=snap||{};const pid=text(s?s.id_program:snap.id_program),jid=text(s?s.id_jenjang:snap.id_jenjang),pr=programs.get(pid),j=levels.get(jid);if(p&&p.nip&&(typeof p.nip!=='string'||!/^\d{18}$/.test(p.nip)))warn('NIP sumber perlu diperiksa: '+text(p.id_peserta));return [pid,pr?text(pr.nama_program):'(program tidak tersedia)',jid,j?text(j.nama_jenjang):'(Jenjang tidak tersedia)',text(s?s.id_sesi:snap.id_sesi),text(s?s.nama_sesi:snap.nama_sesi),s?fmt(s.tanggal_sesi,true):'',text(k?k.id_keikutsertaan:snap.id_keikutsertaan),text(p?p.id_peserta:snap.id_peserta),text(p?p.nama_pegawai:snap.nama_peserta),p?text(p.nip):'',k?text(k.unit_kerja_saat_pelatihan):'',k?text(k.status_keikutsertaan):'sumber tidak tersedia',a?text(a.id_pengajar):'',a?text(a.nama_pengajar):'Belum ditetapkan'];}
  const noteRows=d.Catatan_Perilaku.map(n=>{
   const k=members.get(text(n.id_keikutsertaan)),s=sessions.get(text(n.id_sesi)),p=k&&people.get(text(k.id_peserta)),i=indicators.get(text(n.id_indikator)),scope=norm(n.cakupan_kejadian),issues=[];
@@ -319,7 +421,7 @@ function jurnalPengajarAdmin_(create){
 }
 function wajibAdminPengajar_(){if(!konteksSesiPanitia_||konteksSesiPanitia_.peran!=='admin_pelatihan')throw Error('AKSES_DITOLAK: Penilaian Pengajar hanya tersedia bagi Admin Pelatihan.');}
 function kunciPengajarAdmin_(sid,uid){return JSON.stringify([sid,uid]);}
-function versiPengajarAdmin_(s,a,p,j){return hashAkses_(serialAkses_([s,a,p,j]));}
+function versiPengajarAdmin_(s,a,p,j){return hashAkses_(serialAkses_([sesiSumberEvaluasi_(s),a,p,j]));}
 function petaPengajarAdmin_(records){
  const map=new Map();(records||jurnalPengajarAdmin_(false).records).forEach(e=>{
   const a=e.data.after;if(!a||a.rubrik!=='pengajar-sesi-v1'||a.id_sesi!==e.id_sesi||!a.id_pengajar||!a.id_program||!a.id_jenjang||!a.id_penilai||!a.email_penilai||!a.skor||Object.keys(a.skor).length!==5||aspekPengajarAdmin_().some(k=>!Number.isInteger(a.skor[k.id])||a.skor[k.id]<1||a.skor[k.id]>5))throw Error('Relasi/rubrik/skor jurnal Pengajar tidak valid.');
@@ -344,6 +446,7 @@ function simpanEvaluasiPengajarSesi_(d){
  wajibAdminPengajar_();d=d||{};const request=permintaanEvaluasi_(d.id_permintaan),lock=LockService.getScriptLock();lock.waitLock(30000);
  try{
   pastikanSumberRekapSiap_();const c=konteksPengajarAdmin_(d.id_sesi),aspek=aspekPengajarAdmin_();
+  wajibSesiOperasionalT5_(c.s);
   if(!c.a||teksAkses_(d.id_pengajar)!==c.a.id_pengajar)throw Error('Penugasan Pengajar berubah atau belum tersedia. Muat ulang sebelum menilai.');
   if(d.rubrik!=='pengajar-sesi-v1'||!d.skor||Object.keys(d.skor).length!==5||aspek.some(a=>!Number.isInteger(d.skor[a.id])||d.skor[a.id]<1||d.skor[a.id]>5))throw Error('Lengkapi lima aspek dengan angka bulat 1–5.');
   const catatan=teksAkses_(d.catatan);if(catatan.length>2000)throw Error('Catatan evaluasi maksimal 2.000 karakter.');
@@ -400,7 +503,7 @@ function muatEvaluasiPanitiaSesi_(id){
  try{
   periksaUlangSesiPanitia_();const c=konteksPanitiaSesi_(id),events=jurnalPanitia_(false).records,map=petaPanitia_(events),sid=teksAkses_(c.s.id_sesi);
   const history=events.filter(e=>e.id_sesi===sid).flatMap(e=>e.data.items.map(item=>Object.assign({},item.after,{versi:e.id_event,waktu:e.waktu instanceof Date?e.waktu.toISOString():teksAkses_(e.waktu)}))).filter(r=>{const current=map.get(kunciPanitia_(sid,r.id_keikutsertaan));return !c.peserta.some(p=>p.id_keikutsertaan===r.id_keikutsertaan)||current.versi!==r.versi;}).reverse();
-  return {sukses:true,id_sesi:sid,nama_sesi:teksAkses_(c.s.nama_sesi),nama_program:teksAkses_(c.p.nama_program),nama_jenjang:teksAkses_(c.j.nama_jenjang),versi_sumber:c.versi,rubrik:'panitia-sesi-v1',aspek:aspekPanitia_(),boleh_menilai:c.selesai,pesan_waktu:c.selesai?'Evaluasi diisi setelah sesi selesai; program tidak harus selesai.':'Pengisian tersedia setelah jadwal sesi berakhir.',peserta:c.peserta.map(p=>Object.assign({},p,{penilaian:map.get(kunciPanitia_(sid,p.id_keikutsertaan))||null})),riwayat:history.slice(0,50),jumlah_riwayat:history.length};
+  return {sukses:true,id_sesi:sid,nama_sesi:teksAkses_(c.s.nama_sesi),nama_program:teksAkses_(c.p.nama_program),nama_jenjang:teksAkses_(c.j.nama_jenjang),versi_sumber:c.versi,rubrik:'panitia-sesi-v1',aspek:aspekPanitia_(),boleh_menilai:c.selesai&&!sesiDibatalkan_(c.s),pesan_waktu:c.selesai?'Evaluasi diisi setelah sesi selesai; program tidak harus selesai.':'Pengisian tersedia setelah jadwal sesi berakhir.',peserta:c.peserta.map(p=>Object.assign({},p,{penilaian:map.get(kunciPanitia_(sid,p.id_keikutsertaan))||null})),riwayat:history.slice(0,50),jumlah_riwayat:history.length};
  }finally{lock.releaseLock();}
 }
 function simpanEvaluasiPanitiaSesi_(d){
@@ -411,6 +514,8 @@ function simpanEvaluasiPanitiaSesi_(d){
   const input=d.nilai.map(r=>{const id=teksAkses_(r.id_keikutsertaan);if(seen.has(id)||!c.peserta.some(p=>p.id_keikutsertaan===id))throw Error('Peserta tidak sesuai sesi atau duplikat.');seen.add(id);if(!r.skor||Object.keys(r.skor).length!==3||keys.some(k=>!Number.isInteger(r.skor[k])||r.skor[k]<1||r.skor[k]>5))throw Error('Lengkapi tiga aspek dengan angka bulat 1–5.');const catatan=teksAkses_(r.catatan);if(catatan.length>300)throw Error('Catatan maksimal 300 karakter per peserta.');return {id_keikutsertaan:id,skor:Object.fromEntries(keys.map(k=>[k,r.skor[k]])),catatan,versi:teksAkses_(r.versi)};});
   const signature=hashAkses_(serialAkses_([konteksSesiPanitia_.id,teksAkses_(d.id_sesi),d.rubrik,d.versi_sumber,input])),table=jurnalPanitia_(false),retry=table.records.find(e=>e.id_permintaan===request);
   if(retry){if(retry.signature!==signature)throw Error('ID permintaan dipakai untuk evaluasi berbeda.');return {sukses:true,pesan:'Evaluasi Panitia sebelumnya sudah tersimpan.'};}
+  wajibSesiOperasionalT5_(c.s);
+  input.forEach(r=>wajibPesertaOperasionalT5_(c.peserta.find(p=>p.id_keikutsertaan===r.id_keikutsertaan).id_peserta));
   if(!c.selesai)throw Error('Evaluasi Panitia baru dapat diisi setelah jadwal sesi berakhir.');
   if(c.versi!==d.versi_sumber)throw Error('Sumber sesi/Program/Jenjang/peserta berubah. Muat ulang sebelum menilai.');
   const map=petaPanitia_(table.records),z=databaseAkses_().getSpreadsheetTimeZone(),items=input.map(r=>{const old=map.get(kunciPanitia_(teksAkses_(c.s.id_sesi),r.id_keikutsertaan)),p=c.peserta.find(p=>p.id_keikutsertaan===r.id_keikutsertaan);if((old&&old.versi||'')!==r.versi)throw Error('Evaluasi diubah Admin/Petugas lain. Muat ulang sebelum menyimpan.');return {before:old||null,after:{id_sesi:teksAkses_(c.s.id_sesi),nama_sesi:teksAkses_(c.s.nama_sesi),tanggal_sesi:c.s.tanggal_sesi instanceof Date?Utilities.formatDate(c.s.tanggal_sesi,z,'yyyy-MM-dd'):teksAkses_(c.s.tanggal_sesi),id_program:teksAkses_(c.s.id_program),nama_program:teksAkses_(c.p.nama_program),id_jenjang:teksAkses_(c.s.id_jenjang),nama_jenjang:teksAkses_(c.j.nama_jenjang),id_keikutsertaan:p.id_keikutsertaan,id_peserta:p.id_peserta,nama_peserta:p.nama,unit:p.unit,rubrik:'panitia-sesi-v1',skor:r.skor,catatan:r.catatan,versi_sumber:c.versi,id_penilai:konteksSesiPanitia_.id,nama_penilai:konteksSesiPanitia_.nama,email_penilai:konteksSesiPanitia_.email,peran_penilai:konteksSesiPanitia_.peran}};});

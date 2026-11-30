@@ -57,7 +57,7 @@ function bangunNilaiAkhir_(d,zona,now){
   const roster=byLevel.get(t(s.id_jenjang))||[],ps=roster.map(k=>({id_keikutsertaan:t(k.id_keikutsertaan),id_peserta:t(k.id_peserta),nama:t(people.get(t(k.id_peserta)).nama_pegawai),unit:t(k.unit_kerja_saat_pelatihan)})),a=assignments.get(id);
   const active=a&&a.status==='aktif'&&a.id_program===t(s.id_program)&&a.id_jenjang===t(s.id_jenjang)?a:null;
   let ended=false,error='';try{const start=waktuJadwalJP_(s.tanggal_sesi,s.jam_mulai,zona),end=waktuJadwalJP_(s.tanggal_sesi,s.jam_selesai,zona);if(end<=start)throw Error('Jadwal sesi tidak valid.');ended=now>=end;}catch(e){error=e.message;}
-  contexts.set(id,{s,active,ended,error,teacherVersion:hashAkses_(serialAkses_([s,a,roster,ps])),staffVersion:versiSumberPanitia_(s,p,j,roster,ps)});
+  contexts.set(id,{s,active,ended,error,teacherVersion:hashAkses_(serialAkses_([sesiSumberEvaluasi_(s),a,roster,ps])),staffVersion:versiSumberPanitia_(s,p,j,roster,ps)});
  });
  let pairs=0;
  const rows=[...members.values()].map(k=>{

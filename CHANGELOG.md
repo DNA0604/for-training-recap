@@ -1,5 +1,11 @@
 # Changelog
 
+## 30 November 2026 — T5 Pengajar dan peserta
+- Simpan penugasan Pengajar Utama dan Pendamping dalam satu peristiwa dengan pemeriksaan benturan jadwal.
+- Terima NIP dan email opsional. Batasi impor dan pengajuan koreksi Petugas ke Program/Jenjang penugasan.
+- Arsipkan peserta dan batalkan sesi sambil mempertahankan catatan lama.
+- Pengguna mengonfirmasi T4 berjalan normal pada deployment.
+
 ## 30 November 2026 — T4 peran ganda
 - Peran aktif tersimpan di sesi dan menentukan izin serta cakupan. Pengguna dapat berganti peran tanpa login ulang.
 - Manajemen Akses mendukung penambahan dan pencabutan peran tambahan. Penugasan Jenjang serta Pengajar mengenali peran efektif.

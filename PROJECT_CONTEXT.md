@@ -2,7 +2,11 @@
 
 Status updated: 30 November 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## T5: Pengajar dan peserta — 30 November 2026
+Penugasan satu Pengajar Utama dan hingga lima Pendamping memakai jurnal skema 2 dan alasan benturan jadwal. Pendaftaran peserta menerima NIP opsional. Petugas dapat mengimpor dalam cakupan dan mengajukan koreksi kepada Admin. Arsip peserta dan pembatalan sesi mempertahankan catatan lama. [Panduan T5](apps-script/absensi-dashboard/docs/T5_PENGAJAR_DAN_PESERTA.md).
+
 ## T4: peran ganda — 30 November 2026
+Pengguna mengonfirmasi pengujian T4 pada deployment berjalan normal.
 Sesi memakai peran utama saat login baru dan dapat beralih ke peran efektif lain. Pemilihan peran membatasi RPC, Jenjang, dan sesi mengajar. Admin dapat mengelola peran tambahan dari Manajemen Akses sesuai aturan Admin Utama. Ganti **Akses.gs** dan **Evaluasi.gs** pada salinan T3. [Panduan T4](apps-script/absensi-dashboard/docs/T4_PERAN_GANDA.md).
 
 ## T3: persetujuan Admin dan notifikasi — 30 November 2026
