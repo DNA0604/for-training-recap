@@ -20,7 +20,7 @@ function setup(){
   const login=(email='pemohon@test.invalid',sub='998877665544332211101')=>oauth(email,sub).finish();
   const call=(user,nama,data={})=>plain(c.panggilPemohon({nama,data,token:user.token_pemohon,browser_key:user.key}));
   const submit=(user,suffix='01',data={})=>call(user,'kirimPermohonan',{peran:'petugas_kelas',cakupan:'Program Uji / Jenjang Dasar',id_permintaan:'t2_new_request_'+suffix,...data});
-  return {...x,c,oauth,login,call,submit};
+  return {...x,c,oauth,login,call,submit,app:x.call};
 }
 
 test('T2 memisahkan callback OAuth, browser, dan sesi panitia',()=>{
@@ -114,4 +114,118 @@ test('T2 menyajikan halaman mandiri dan callback tanpa bridge sesi panitia',()=>
     assert.equal(new Set(ids).size,ids.length);
     for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(script);
   }
+});
+
+test('T3 meninjau, meminta perbaikan, lalu menyetujui identitas Google tanpa menambah penugasan',()=>{
+  const {c,t,admin,staff,app,login,submit}=setup();
+  const user=login();
+  let row=submit(user).permohonan;
+  const decide=(aksi,catatan='',versi=row.versi)=>({id:row.id,versi,aksi,catatan,id_permintaan:'t3_decision_'+aksi+'_001'});
+  const act=d=>app(admin,'tanganiPermohonanAksesPanitia',d);
+  const own=(nama,data={})=>plain(c.panggilPemohon({nama,data,token:user.token_pemohon,browser_key:user.key}));
+  assert.throws(()=>app(staff,'tanganiPermohonanAksesPanitia',decide('ambil')),/AKSES_DITOLAK/);
+  assert.throws(()=>act(decide('setujui')),/Ambil permohonan/);
+  act(decide('ambil'));
+  assert.throws(()=>act(decide('tolak','Alasan')),/Permohonan berubah/);
+  row=own('muatPermohonanSaya').permohonan[0];
+  assert.equal(row.boleh_batal,false);
+  assert.throws(()=>act(decide('perbaikan')),/Isi catatan/);
+  act(decide('perbaikan','Mohon lengkapi data.'));
+  row=own('muatPermohonanSaya').permohonan[0];
+  assert.equal(row.status,'perlu_perbaikan');
+  assert.equal(row.catatan,'Mohon lengkapi data.');
+  assert.throws(()=>act(decide('setujui')),/Tunggu perbaikan/);
+  row=own('perbaikiPermohonan',{id:row.id,versi:row.versi,peran:'pengajar',id_permintaan:'t3_applicant_edit_001'}).permohonan;
+  const approve=decide('setujui'),assignments=t.access.records('Penugasan_Jenjang').length;
+  act(approve);
+  act(approve);
+  assert.equal(t.access.records('Penugasan_Jenjang').length,assignments);
+  const account=t.access.records('Pengguna').filter(r=>r.email_google==='pemohon@test.invalid');
+  assert.equal(account.length,1);
+  assert.equal(account[0].google_sub,'998877665544332211101');
+  assert.equal(account[0].peran,'pengajar');
+  assert.equal(account[0].status,'aktif');
+  assert.equal(own('muatPermohonanSaya').aktif,true);
+  const again=login();
+  assert.equal(again.jenis,'riwayat');
+  const report=plain(c.panggilPemohon({nama:'muatPermohonanSaya',token:again.token_pemohon,browser_key:again.key}));
+  assert.equal(report.permohonan[0].status,'disetujui');
+  assert.equal(report.permohonan[0].catatan,'');
+  assert.deepEqual(t.access.records('Antrian_Email').map(r=>r.status),['menunggu','menunggu']);
+  const html=c.halamanManajemenAkses_();
+  for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(script);
+  assert.match(html,/id="applicationsCard"/);
+});
+
+test('T3 memulihkan penulisan T2 sebelum klaim dan melanjutkan keputusan dari panel pemilik',()=>{
+  const {c,t,admin,staff,asOwner,app,login,submit}=setup();
+  const user=login();
+  t.access.fault(({name,op})=>{if(name==='Permohonan'&&op==='after')throw Error('terputus');});
+  assert.throws(()=>submit(user),/terputus/);
+  t.access.fault(()=>{});
+  const [row]=t.access.records('Permohonan');
+  const act=(aksi,versi)=>app(admin,'tanganiPermohonanAksesPanitia',
+    {id:row.id_permohonan,versi,aksi,id_permintaan:'t3_recover_'+aksi+'_001'});
+  act('ambil',1);
+  assert.equal(t.access.records('Riwayat_Permohonan').length,2);
+  t.access.fault(({name,op})=>{if(name==='Antrian_Email'&&op==='after')throw Error('terputus');});
+  assert.throws(()=>act('setujui',2),/belum selesai/);
+  assert.throws(()=>c.panggilPemohon({nama:'muatPermohonanSaya',token:user.token_pemohon,browser_key:user.key}),/sedang dipulihkan/);
+  assert.throws(()=>app(staff,'muatBerandaIndex'),/AKSES_DITAHAN/);
+  t.access.fault(()=>{});
+  asOwner();
+  c.pulihkanTransaksiAksesPanitia();
+  act('setujui',2);
+  assert.equal(t.access.records('Pengguna').filter(r=>r.email_google==='pemohon@test.invalid').length,1);
+  assert.equal(t.access.records('Antrian_Email').length,1);
+  assert.ok(t.access.records('Riwayat_Akses').some(r=>r.status_transaksi==='SELESAI'&&r.aksi==='setujui'));
+});
+
+test('T3 mengaktifkan kembali akun yang sama serta mencatat ketidakpastian hasil pengiriman',()=>{
+  const {t,c,admin,u,app,login}=setup();
+  t.access.patch('Pengguna',u.id,'id_pengguna',{status:'nonaktif'});
+  const user=login('petugas@gmail.com','998877665544332211001');
+  const row=c.panggilPemohon({nama:'ajukanReaktivasi',data:{id_permintaan:'t3_reactivate_apply_01'},token:user.token_pemohon,browser_key:user.key}).permohonan;
+  const act=(aksi,versi)=>app(admin,'tanganiPermohonanAksesPanitia',
+    {id:row.id,versi,aksi,id_permintaan:'t3_reactivation_'+aksi+'_001'});
+  act('ambil',1);
+  act('setujui',2);
+  assert.equal(t.access.records('Pengguna').find(r=>r.id_pengguna===u.id).status,'aktif');
+  assert.equal(t.access.records('Permohonan')[0].id_pengguna,u.id);
+  assert.equal(t.access.records('Pengguna').filter(r=>r.email_google==='petugas@gmail.com').length,1);
+  assert.equal(t.access.records('Penugasan_Jenjang').find(r=>r.id_pengguna===u.id).status,'aktif');
+  const calls=[];
+  c.MailApp={getRemainingDailyQuota:()=>10,sendEmail:(...args)=>{calls.push(args);throw Error('hasil tidak diketahui');}};
+  c.kirimNotifikasiPermohonanAksesPanitia();
+  c.kirimNotifikasiPermohonanAksesPanitia();
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][0],'petugas@gmail.com');
+  assert.match(calls[0][2],/page=ajukan-akses/);
+  assert.equal(t.access.records('Antrian_Email')[0].status,'perlu_diperiksa');
+});
+
+test('T3 menolak permohonan tanpa membuat akun dan hanya pemilik dapat mengirim email',()=>{
+  const {t,c,admin,app,asOwner,login,submit}=setup();
+  const user=login(),row=submit(user).permohonan;
+  const act=(aksi,versi,catatan='')=>app(admin,'tanganiPermohonanAksesPanitia',
+    {id:row.id,versi,aksi,catatan,id_permintaan:'t3_rejection_'+aksi+'_001'});
+  act('ambil',1);
+  act('tolak',2,'Peran yang diminta tidak sesuai kebutuhan program.');
+  const report=c.panggilPemohon({nama:'muatPermohonanSaya',token:user.token_pemohon,browser_key:user.key});
+  assert.equal(report.permohonan[0].status,'ditolak');
+  assert.match(report.permohonan[0].catatan,/kebutuhan program/);
+  assert.ok(!t.access.records('Pengguna').some(r=>r.email_google==='pemohon@test.invalid'));
+  assert.throws(()=>app(admin,'kirimNotifikasiPermohonanAksesPanitia'),/Fungsi aplikasi tidak tersedia/);
+  const sent=[];
+  c.MailApp={getRemainingDailyQuota:()=>1,sendEmail:(...args)=>sent.push(args)};
+  c.Session={getActiveUser:()=>({getEmail:()=>''})};
+  assert.throws(()=>c.kirimNotifikasiPermohonanAksesPanitia(),/Hanya pemilik/);
+  asOwner();
+  c.kirimNotifikasiPermohonanAksesPanitia();
+  c.kirimNotifikasiPermohonanAksesPanitia();
+  assert.equal(t.access.records('Antrian_Email')[0].status,'terkirim');
+  assert.equal(sent.length,1);
+  assert.match(sent[0][2],/ditolak/);
+  assert.doesNotMatch(sent[0][2],/kebutuhan program/);
+  assert.equal(submit(user,'02',{sebelumnya:row.id}).permohonan.sebelumnya,row.id);
 });

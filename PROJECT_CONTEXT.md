@@ -1,6 +1,9 @@
 # Monitoring Pelatihan Pegawai — handoff
 
-Status updated: 29 November 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
+Status updated: 30 November 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
+
+## T3: persetujuan Admin dan notifikasi — 30 November 2026
+Admin Pelatihan dapat mengambil, meminta perbaikan, menolak, dan menyetujui permohonan dari Manajemen Akses. Persetujuan membuat akun tertaut Google atau mengaktifkan akun lama. Pemohon dapat memeriksa hasil via Ajukan Akses. Keputusan masuk antrean email yang dikirim dari panel pemilik. Ganti **Akses.gs** untuk memasang T3 pada salinan T2. [Panduan T3](apps-script/absensi-dashboard/docs/T3_PERSETUJUAN_ADMIN.md).
 
 ## T2: pendaftaran mandiri dan reaktivasi — 29 November 2026
 Pemohon cukup memilih peran. Program/Jenjang dan Keterangan opsional.

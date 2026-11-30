@@ -94,7 +94,7 @@ function auditAkses_(book,plan,status,actor){
 /** Validasi snapshot sebelum menulis. Pemanggil memegang ScriptLock. */
 function siapkanBarisRencanaAkses_(book,plan,versiDirektori=true){
   const schema=Object.assign(skemaDirektoriAkses_(),skemaFondasiAkses_()),key=schema[plan.sheet]?.[0];
-  if(!['Pengguna','Penugasan_Jenjang','Peran_Pengguna','Permohonan','Riwayat_Permohonan','Audit_Aplikasi'].includes(plan.sheet)||
+  if(!['Pengguna','Penugasan_Jenjang','Peran_Pengguna','Permohonan','Riwayat_Permohonan','Audit_Aplikasi','Antrian_Email'].includes(plan.sheet)||
      !plan.id||!plan.after||plan.after[key]!==plan.id)throw Error('Rencana akses tidak valid.');
   const table=tabelAkses_(book,plan.sheet);
   const matches=table.records.filter(r=>teksAkses_(r.data[key])===plan.id);
@@ -105,7 +105,7 @@ function siapkanBarisRencanaAkses_(book,plan,versiDirektori=true){
   return ()=>{
     const row=table.header.map(k=>{
       const v=plan.after[k];
-      return ['created_at','updated_at','waktu'].includes(k)&&v?new Date(v):v===undefined?'':v;
+      return ['created_at','updated_at','waktu','diambil_pada'].includes(k)&&v?new Date(v):v===undefined?'':v;
     });
     const targetRow=matches[0]?matches[0].baris:table.sheet.getLastRow()+1;
     if(targetRow>10001)throw Error('Batas baris tab '+plan.sheet+' tercapai.');
@@ -357,6 +357,7 @@ function terbitkanTokenPemohon_(identity,browserKey,configHash){
     const dir=direktoriAkses_(bukuAkses_());
     if([...kelompokTransaksiAkses_(null,dir.history).values()].some(r=>r.status_transaksi!=='SELESAI'))throw Error('Direktori sedang diperiksa. Coba lagi nanti.');
     jenis=jenisIdentitasPemohon_(dir.pengguna.records,identity);
+    if(jenis==='masuk'&&dataPermohonanPemohon_(bukuAkses_(),identity.sub).some(r=>r.status==='disetujui'))jenis='riwayat';
   }finally{lock.releaseLock();}
   if(jenis==='masuk'||jenis==='verifikasi')return {sukses:true,tujuan:'permohonan',lanjut:jenis};
   const rawName=identity.nama.slice(0,100);
@@ -375,7 +376,7 @@ function bacaTokenPemohon_(token,key,cfg){
   if(beda)throw error();
   let data;
   try{data=JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[1])).getDataAsString('UTF-8'));}catch(e){throw error();}
-  if(!data||data.v!==1||!['pendaftaran','reaktivasi'].includes(data.jenis)||!Number.isFinite(data.exp)||data.exp<=Date.now()||
+  if(!data||data.v!==1||!['pendaftaran','reaktivasi','riwayat'].includes(data.jenis)||!Number.isFinite(data.exp)||data.exp<=Date.now()||
      data.konfigurasi!==cfg.hash||data.browser!==hashAkses_(key)||!/^[A-Za-z0-9_-]{1,255}$/.test(data.sub))throw error();
   return data;
 }
@@ -393,14 +394,20 @@ function lengkapkanPenulisanPemohon_(book,props,key,plan){
   for(const write of writes)write();
   props.deleteProperty(key);
 }
+function pulihkanPenulisanPemohon_(book,cfg,sub){
+  const props=PropertiesService.getScriptProperties(),key=kunciPemulihanPemohon_(cfg,sub),pending=props.getProperty(key);
+  if(pending)lengkapkanPenulisanPemohon_(book,props,key,JSON.parse(pending));
+}
+function transaksiPermohonanTertunda_(book){
+  return [...kelompokTransaksiAkses_(book)].some(([id,row])=>id.startsWith('AKS-PERMOHONAN|')&&row.status_transaksi!=='SELESAI');
+}
 function simpanPerubahanPemohon_(book,cfg,user,action,input){
   const idRequest=teksAkses_(input.id_permintaan);
   if(!/^[A-Za-z0-9_-]{16,100}$/.test(idRequest))throw Error('ID permintaan tidak valid.');
   const props=PropertiesService.getScriptProperties(),key=kunciPemulihanPemohon_(cfg,user.sub);
   const eventId='RPH-'+hashAkses_(serialAkses_([user.sub,idRequest]));
   const signature=hashAkses_(serialAkses_([action,input]));
-  const pending=props.getProperty(key);
-  if(pending)lengkapkanPenulisanPemohon_(book,props,key,JSON.parse(pending));
+  pulihkanPenulisanPemohon_(book,cfg,user.sub);
   const table=tabelAkses_(book,'Riwayat_Permohonan');
   const events=table.records.filter(r=>r.data.id_event===eventId);
   const rows=dataPermohonanPemohon_(book,user.sub);
@@ -411,6 +418,8 @@ function simpanPerubahanPemohon_(book,cfg,user,action,input){
     return {sukses:true,permohonan:permohonanAmanPemohon_(existing)};
   }
   if(table.sheet.getLastRow()>=10001)throw Error('Riwayat permohonan penuh. Hubungi Admin.');
+  const directory=tabelAkses_(book,'Pengguna').records;
+  if(jenisIdentitasPemohon_(directory,user)!==user.jenis)throw Error('Status akun berubah. Masuk ulang dengan Google.');
   const now=new Date();
   const before=rows.find(r=>r.id_permohonan===teksAkses_(input.id));
   const membuat=action==='kirimPermohonan'||action==='ajukanReaktivasi';
@@ -422,8 +431,6 @@ function simpanPerubahanPemohon_(book,cfg,user,action,input){
     if(tabelAkses_(book,'Permohonan').sheet.getLastRow()>=10001)throw Error('Daftar permohonan penuh. Hubungi Admin.');
     const sebelumnya=teksAkses_(input.sebelumnya);
     if(sebelumnya&&!rows.some(r=>r.id_permohonan===sebelumnya&&r.status==='ditolak'))throw Error('Permohonan sebelumnya tidak tersedia.');
-    const directory=tabelAkses_(book,'Pengguna').records;
-    if(jenisIdentitasPemohon_(directory,user)!==user.jenis)throw Error('Status akun berubah. Masuk ulang dengan Google.');
     const akun=directory.find(r=>r.data.google_sub===user.sub)?.data;
     after={id_permohonan:'PMH-'+Utilities.getUuid(),jenis:user.jenis,status:'menunggu_verifikasi',
       id_pengguna:akun?.id_pengguna||'',email_pemohon:user.email,nama_pemohon:user.nama,sub_pemohon:user.sub,
@@ -462,9 +469,10 @@ function panggilPemohon(d){
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
     const cfg=konfigurasiPemohon_(),user=bacaTokenPemohon_(d.token,d.browser_key,cfg),book=bukuAkses_();
+    if(transaksiPermohonanTertunda_(book))throw Error('Keputusan akses sedang dipulihkan. Coba kembali nanti.');
+    if(action!=='muatPermohonanSaya'&&user.jenis==='riwayat')throw Error('Akun sudah aktif. Gunakan halaman masuk.');
     if(action!=='muatPermohonanSaya')return simpanPerubahanPemohon_(book,cfg,user,action,input);
-    const props=PropertiesService.getScriptProperties(),key=kunciPemulihanPemohon_(cfg,user.sub),pending=props.getProperty(key);
-    if(pending)lengkapkanPenulisanPemohon_(book,props,key,JSON.parse(pending));
+    pulihkanPenulisanPemohon_(book,cfg,user.sub);
     const own=dataPermohonanPemohon_(book,user.sub);
     const active=own.find(statusAktifPemohon_);
     const latest=own.slice(-20).reverse();
@@ -472,10 +480,11 @@ function panggilPemohon(d){
     const ids=new Set(latest.map(r=>r.id_permohonan)),notes=new Map();
     if(ids.size){
       const events=tabelAkses_(book,'Riwayat_Permohonan').records;
-      for(const {data:r} of events)if(ids.has(r.id_permohonan)&&r.catatan_pemohon)notes.set(r.id_permohonan,r.catatan_pemohon);
+      for(const {data:r} of events)if(ids.has(r.id_permohonan)&&['perbaikan','tolak','setujui'].includes(r.aksi))notes.set(r.id_permohonan,r.catatan_pemohon);
     }
-    return {sukses:true,jenis:user.jenis,nama:user.nama,email:user.email,
-      permohonan:latest.map(r=>({...permohonanAmanPemohon_(r),boleh_batal:statusAktifPemohon_(r)&&!teksAkses_(r.penangan),
+    const aktif=jenisIdentitasPemohon_(tabelAkses_(book,'Pengguna').records,user)==='masuk';
+    return {sukses:true,jenis:user.jenis,nama:user.nama,email:user.email,aktif,
+      permohonan:latest.map(r=>({...permohonanAmanPemohon_(r),boleh_batal:!aktif&&statusAktifPemohon_(r)&&!teksAkses_(r.penangan),
         catatan:notes.get(r.id_permohonan)||''}))};
   }finally{lock.releaseLock();}
 }
@@ -491,7 +500,7 @@ function halamanPermohonanAkses_(callback){
 <main class="proof">
   <h1>Permohonan Akses Pelatihan</h1>
   <p id="applicantStatus" class="notice" role="status" aria-live="polite">Masuk dengan Google untuk mengajukan atau memeriksa permohonan Anda.</p>
-  <div class="actions"><button class="primary" type="button" id="applicantGoogle">Siapkan Login Google</button><a id="continueGoogle" class="button primary" hidden rel="noreferrer">Lanjutkan ke Google</a><a id="backToLogin" class="button">Kembali ke halaman masuk</a></div>
+  <div class="actions"><button class="primary" type="button" id="applicantGoogle">Siapkan Login Google</button><a id="continueGoogle" class="button primary" hidden rel="noreferrer">Lanjutkan ke Google</a><button type="button" id="refreshApplicant" hidden>Muat ulang status</button><a id="backToLogin" class="button">Kembali ke halaman masuk</a></div>
   <section id="applicantWork" class="card" hidden>
     <h2>Permohonan saya</h2><p id="applicantAccount"></p><ul id="applicantList"></ul>
     <form id="applicantForm" hidden>
@@ -546,22 +555,29 @@ function halamanPermohonanAkses_(callback){
     const list=el('applicantList'),active=r.permohonan.find(p=>['menunggu_verifikasi','perlu_perbaikan'].includes(p.status));
     list.replaceChildren();el('applicantWork').hidden=false;
     el('applicantAccount').textContent=r.nama+' ('+r.email+')';
-    el('applicantForm').hidden=Boolean(active);
-    if(!active)form(null,'');
+    el('applicantForm').hidden=Boolean(active)||r.aktif||r.jenis==='riwayat';
+    if(!el('applicantForm').hidden)form(null,'');
     for(const p of r.permohonan){
       const li=document.createElement('li'),desc=document.createElement('p');
       desc.textContent=(p.jenis==='reaktivasi'?'Reaktivasi':p.peran==='pengajar'?'Pengajar':'Petugas Kelas')+' · '+(labels[p.status]||p.status);
       li.append(desc);
       if(p.cakupan){const scope=document.createElement('p');scope.textContent=p.cakupan;li.append(scope);}
       if(p.catatan){const note=document.createElement('p');note.textContent=p.catatan;li.append(note);}
-      if(p.jenis===session.jenis&&p.status==='perlu_perbaikan')button(li,'Perbaiki',()=>form(p,''));
+      if(!r.aktif&&p.jenis===session.jenis&&p.status==='perlu_perbaikan')button(li,'Perbaiki',()=>form(p,''));
       if(p.jenis===session.jenis&&p.boleh_batal)button(li,'Batalkan',()=>{
         if(confirm('Batalkan permohonan ini?'))send('batalkanPermohonan',{id:p.id,versi:p.versi});
       });
-      if(!active&&p.jenis===session.jenis&&p.status==='ditolak')button(li,'Ajukan kembali',()=>form(null,p.id));
+      if(!r.aktif&&!active&&p.jenis===session.jenis&&p.status==='ditolak')button(li,'Ajukan kembali',()=>form(null,p.id));
       list.append(li);
     }
+    if(r.aktif)tell('Akun Anda sudah aktif. Kembali ke halaman masuk.');
+    return r;
   }
+  el('refreshApplicant').addEventListener('click',async()=>{
+    if(busy||!session)return;
+    toggle(true);
+    try{await refresh();}catch(e){tell(e.message||'Status belum dapat dimuat.');}finally{toggle(false);}
+  });
   async function send(name,data){
     if(busy||!session)return;
     toggle(true);
@@ -592,8 +608,10 @@ function halamanPermohonanAkses_(callback){
         return;
       }
       if(!r.token_pemohon)throw Error('Sesi permohonan belum tersedia.');
-      session={...r,key};await refresh();el('applicantGoogle').hidden=true;
-      tell('Anda dapat memeriksa dan mengelola permohonan Anda selama sesi ini.');
+      session={...r,key};
+      const state=await refresh();
+      el('applicantGoogle').hidden=true;el('refreshApplicant').hidden=false;
+      if(!state.aktif)tell('Anda dapat memeriksa dan mengelola permohonan Anda selama sesi ini.');
     }catch(e){tell(e.message||'Verifikasi Google belum berhasil.');}
     finally{try{sessionStorage.removeItem(keyName);}catch(ignored){}toggle(false);}
   }
@@ -661,6 +679,16 @@ function halamanManajemenAkses_(){return String.raw`<!doctype html><html lang="i
 <section class="card"><h2>Penugasan Petugas</h2><form id="assignmentForm"><div class="field"><label for="assignmentUser">Petugas aktif</label><select id="assignmentUser" required></select></div><div class="field"><label for="assignmentProgram">Program</label><select id="assignmentProgram" required></select></div><div class="field"><label for="assignmentJenjang">Jenjang</label><select id="assignmentJenjang" required></select></div><button class="primary" type="submit">Aktifkan Penugasan</button><p class="muted small">Satu petugas dapat ditugaskan pada beberapa Jenjang. Gunakan tombol pada daftar penugasan untuk menonaktifkan tanpa menghapus riwayat.</p></form></section></div>
 <section class="card" id="appEntryCard"><h2>Tautan Masuk Aplikasi</h2><p class="muted">Bagikan tautan ini kepada panitia yang sudah didaftarkan. Verifikasi Google dan login aplikasi dilakukan dalam satu alur, tanpa tautan uji terpisah.</p><label for="appEntryUrl">Tautan aplikasi utama</label><input id="appEntryUrl" readonly><div class="actions"><button id="copyAppEntry" type="button">Salin Tautan</button><a id="appEntryLink" class="button primary" target="_blank" rel="noopener noreferrer" hidden>Buka Aplikasi</a></div><p id="appEntryMessage" class="muted small" role="status"></p></section>
 <section class="card" id="foundationCard" hidden><h2>Admin Utama</h2><p id="currentHeadAdmin" class="muted"></p><button type="button" id="prepareFoundation" hidden>Siapkan Fondasi Akses</button><form id="headAdminForm" hidden><div class="field"><label for="headAdminTarget">Admin tujuan</label><select id="headAdminTarget" required></select></div><button type="submit" id="headAdminSubmit"></button></form></section>
+<section class="card" id="applicationsCard" hidden>
+  <h2>Permohonan Akses</h2>
+  <div class="field"><label for="applicationReviewStatus">Tampilkan</label>
+  <select id="applicationReviewStatus"><option value="aktif">Permohonan aktif</option><option value="selesai">30 permohonan terakhir yang selesai</option></select></div>
+  <div class="scroll"><table><thead><tr><th>Pemohon</th><th>Permohonan</th><th>Status</th><th>Tindakan</th></tr></thead><tbody id="applicationReviews"></tbody></table></div>
+</section>
+<section class="card" id="applicationEmailsCard" hidden><h2>Notifikasi Email Permohonan</h2>
+  <p id="applicationEmailStatus" class="muted"></p>
+  <button type="button" id="sendApplicationEmails">Kirim notifikasi tertunda</button>
+</section>
 <section class="card"><h2>Daftar Akun</h2><div class="field"><label for="userSearch">Cari nama atau email</label><input id="userSearch" type="search"></div><div class="scroll"><table><thead><tr><th>Panitia</th><th>Peran</th><th>Status</th><th>Google</th><th>Tindakan</th></tr></thead><tbody id="users"></tbody></table></div><div class="pager"><span id="pageInfo"></span><div class="actions"><button id="prevUsers" type="button">Sebelumnya</button><button id="nextUsers" type="button">Berikutnya</button></div></div></section>
 <section class="card"><h2>Penugasan Tercatat</h2><div class="scroll"><table><thead><tr><th>Panitia</th><th>Program / Jenjang</th><th>Status</th><th>Tindakan</th></tr></thead><tbody id="assignments"></tbody></table></div><p class="muted small">Penugasan yang kehilangan referensi program/Jenjang tetap terlihat untuk diperiksa dan tidak digunakan sebagai cakupan uji identitas.</p></section>
 <section class="card" id="googleConfigCard"><h2>Konfigurasi Login Google</h2><p class="muted">Gunakan OAuth Client bertipe Web application dari Google Cloud pada proyek pengujian. Salin Web app URL dari Deploy → Manage deployments ke kolom di bawah, lalu daftarkan URL yang sama sebagai Authorized redirect URI; untuk External dengan status Testing, tambahkan email panitia sebagai test user.</p><p id="callback" class="notice break"></p><form id="oauthForm"><div class="field"><label for="callbackUrl">URL deployment web app (/exec)</label><input id="callbackUrl" type="url" required autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"><p class="muted small">Pastikan URL ini milik proyek Apps Script salinan ini dan dapat dibuka. Gunakan URL /exec, tanpa ?page=uji-login. Deteksi otomatis dapat menunjuk deployment lain; ubah kolom ini jika berbeda.</p></div><div class="field"><label for="clientId">OAuth Client ID</label><input id="clientId" required autocomplete="off" placeholder="…apps.googleusercontent.com"></div><div class="field"><label for="clientSecret">OAuth Client Secret</label><input id="clientSecret" type="password" autocomplete="new-password" placeholder="Isi saat pertama kali atau saat mengganti Client ID"></div><div class="actions"><button type="submit">Simpan Konfigurasi Google</button><a id="loginLink" class="button primary" target="_blank" rel="noopener noreferrer" hidden>Diagnostik Identitas</a></div></form><p class="muted small">Client Secret hanya disimpan pada ScriptProperties server dan tidak dimuat kembali. Diagnostik digunakan pemilik untuk memeriksa identitas saat penyiapan atau jika ada masalah. Petugas yang sudah didaftarkan cukup memakai tautan aplikasi utama.</p></section>
@@ -673,19 +701,82 @@ function el(tag,text,klass){const e=document.createElement(tag);if(text!=null)e.
 function cell(text,sub){const c=el('td',text);if(sub)c.append(el('span',sub,'sub'));return c;}
 function message(text,error){$('message').textContent=text;$('message').className=error?'notice error':'';}
 function options(select,label,rows){select.replaceChildren();const first=el('option',label);first.value='';select.append(first);rows.forEach(r=>{const o=el('option',r.label);o.value=r.id;select.append(o);});}
-function disabled(){(document.getElementById('accessWorkspace')||document).querySelectorAll('input,select,button').forEach(e=>e.disabled=busy);$('copyAppEntry').disabled=busy||!data||!data.aplikasi||!data.aplikasi.aktif||!data.login||!data.login.callback;if(data&&data.konfigurasi)$('accessSheet').readOnly=true;if(data&&data.konfigurasi&&data.konfigurasi.status==='SIAP')$('setupCard').hidden=true;$('prevUsers').disabled=busy||userPage===0;const n=filteredUsers().length;$('nextUsers').disabled=busy||(userPage+1)*20>=n;}
+function disabled(){(document.getElementById('accessWorkspace')||document).querySelectorAll('input,select,button').forEach(e=>e.disabled=busy);$('copyAppEntry').disabled=busy||!data||!data.aplikasi||!data.aplikasi.aktif||!data.login||!data.login.callback;if(data&&data.konfigurasi)$('accessSheet').readOnly=true;if(data&&data.konfigurasi&&data.konfigurasi.status==='SIAP')$('setupCard').hidden=true;$('sendApplicationEmails').disabled=busy||!data?.emailPermohonan?.menunggu;$('prevUsers').disabled=busy||userPage===0;const n=filteredUsers().length;$('nextUsers').disabled=busy||(userPage+1)*20>=n;}
 function filteredUsers(){const q=$('userSearch').value.trim().toLowerCase();return (data&&data.pengguna||[]).filter(u=>(u.nama+' '+u.email).toLowerCase().includes(q));}
 function renderUsers(){const list=filteredUsers();userPage=Math.min(userPage,Math.max(0,Math.ceil(list.length/20)-1));$('users').replaceChildren();list.slice(userPage*20,userPage*20+20).forEach(u=>{const tr=el('tr'),name=cell(u.nama);name.append(el('div',u.email));const action=el('td'),b=el('button','Edit');b.type='button';b.addEventListener('click',()=>{if(busy)return;editing=u;payload=null;$('userTitle').textContent='Edit Akun Panitia';$('userName').value=u.nama;$('userEmail').value=u.email;$('userRole').value=u.peran;$('userStatus').value=u.status;$('userForm').scrollIntoView({block:'start'});$('userName').focus();});action.append(b);tr.append(name,cell(role(u.peran)),cell(u.status),cell(u.google_terhubung?'Terhubung':'Belum diuji'),action);$('users').append(tr);});if(!list.length){const tr=el('tr'),c=cell('Tidak ada akun yang cocok.');c.colSpan=5;tr.append(c);$('users').append(tr);}$('pageInfo').textContent=list.length+' akun · halaman '+(userPage+1);disabled();}
 function resetUser(){if(busy)return;editing=null;payload=null;$('userForm').reset();$('userTitle').textContent='Tambah Akun Panitia';}
 function programs(){const m=new Map();(data.jenjang||[]).forEach(j=>m.set(j.program,j.nama_program));return [...m].map(([id,label])=>({id,label}));}
 function levels(){options($('assignmentJenjang'),'Pilih Jenjang',(data.jenjang||[]).filter(j=>j.program===$('assignmentProgram').value).map(j=>({id:j.id,label:j.nama})));assignPayload=null;}
 function renderDirectory(){const users=new Map(data.pengguna.map(u=>[u.id,u])),js=new Map(data.jenjang.map(j=>[j.id,j]));$('userCount').textContent=data.pengguna.length+' akun';$('activeCount').textContent=data.pengguna.filter(u=>u.status==='aktif').length+' akun aktif';$('assignmentCount').textContent=data.penugasan.filter(p=>p.status==='aktif'&&p.relasi_valid).length+' penugasan aktif valid';$('warning').textContent=data.peringatan||'';$('pending').hidden=!data.tertunda.length;$('pendingText').textContent=data.tertunda.map(t=>t.id+' · '+t.status).join('; ');options($('assignmentUser'),'Pilih petugas',data.pengguna.filter(u=>u.peran==='petugas_kelas'&&u.status==='aktif').map(u=>({id:u.id,label:u.nama+' · '+u.email})));options($('assignmentProgram'),'Pilih program',programs());levels();$('assignments').replaceChildren();data.penugasan.forEach(p=>{const u=users.get(p.pengguna),j=js.get(p.jenjang),tr=el('tr'),action=el('td'),b=el('button',p.status==='aktif'?'Nonaktifkan':'Aktifkan');b.type='button';b.addEventListener('click',()=>saveAssignment({pengguna:p.pengguna,program:p.program,jenjang:p.jenjang,status:p.status==='aktif'?'nonaktif':'aktif',versi:p.versi,id_permintaan:crypto.randomUUID()}));action.append(b);tr.append(cell(u?u.nama:p.pengguna),cell(j?j.nama_program+' · '+j.nama:p.program+' · '+p.jenjang+' (referensi tidak tersedia)'),cell(p.status),action);$('assignments').append(tr);});$('history').replaceChildren();data.riwayat.forEach(h=>{const tr=el('tr');tr.append(cell(h.aksi+' · '+h.target),cell(h.oleh),cell(new Date(h.waktu).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})),cell(h.status));$('history').append(tr);});renderUsers();}
-async function load(){if(busy)return;busy=true;disabled();$('app').hidden=true;message('Memeriksa konfigurasi dan direktori akses…');try{data=await rpc('muatManajemenAksesPanitia');if(!data||!data.sukses)throw Error('Direktori belum tersedia.');$('setupCard').hidden=Boolean(data.konfigurasi&&data.konfigurasi.status==='SIAP');$('accessSheet').value=data.konfigurasi?data.konfigurasi.id:'';$('directory').hidden=!data.konfigurasi||data.konfigurasi.status!=='SIAP';if(!$('directory').hidden){$('bookLink').href=data.konfigurasi.url;$('appModeStatus').textContent=data.aplikasi&&data.aplikasi.aktif?'Login aplikasi aktif. Akses mengikuti peran dan penugasan.':'Login aplikasi belum aktif. Aplikasi operasional masih khusus pemilik.';$('toggleAppMode').textContent=data.aplikasi&&data.aplikasi.aktif?'Nonaktifkan Login Aplikasi':'Aktifkan Login Aplikasi';$('clientId').value=data.login.client_id;$('clientSecret').value='';$('appEntryUrl').value=data.login.callback||'';$('appEntryLink').hidden=!data.aplikasi.aktif||!data.login.callback;if(data.login.callback)$('appEntryLink').href=data.login.callback;$('appEntryMessage').textContent=data.aplikasi.aktif?'Petugas cukup membuka tautan ini dan memilih Masuk dengan Google.':'Tautan untuk petugas tersedia setelah Login Aplikasi diaktifkan oleh pemilik.';$('callbackUrl').value=data.login.callback||'';$('callback').textContent=data.login.callback||'URL /exec belum tersedia. Buat deployment web app salinan untuk uji login.';$('loginLink').hidden=!data.login.siap||!data.login.callback;if(data.login.callback)$('loginLink').href=data.login.callback+'?page=uji-login';renderDirectory();renderFoundation();}$('app').hidden=false;message(data.konfigurasi?(data.aplikasi&&data.aplikasi.aktif?'Direktori akses dimuat. Login aplikasi aktif; akses mengikuti peran dan penugasan Jenjang.':'Direktori akses dimuat. Akses petugas pada aplikasi utama masih belum diaktifkan.'):'Siapkan file spreadsheet akses terpisah untuk mulai mendata panitia.');return true;}catch(e){message(e.message||'Direktori gagal dimuat.',true);return false;}finally{busy=false;disabled();}}
+async function load(){if(busy)return;busy=true;disabled();$('app').hidden=true;message('Memeriksa konfigurasi dan direktori akses…');try{data=await rpc('muatManajemenAksesPanitia');if(!data||!data.sukses)throw Error('Direktori belum tersedia.');$('setupCard').hidden=Boolean(data.konfigurasi&&data.konfigurasi.status==='SIAP');$('accessSheet').value=data.konfigurasi?data.konfigurasi.id:'';$('directory').hidden=!data.konfigurasi||data.konfigurasi.status!=='SIAP';if(!$('directory').hidden){$('bookLink').href=data.konfigurasi.url;$('appModeStatus').textContent=data.aplikasi&&data.aplikasi.aktif?'Login aplikasi aktif. Akses mengikuti peran dan penugasan.':'Login aplikasi belum aktif. Aplikasi operasional masih khusus pemilik.';$('toggleAppMode').textContent=data.aplikasi&&data.aplikasi.aktif?'Nonaktifkan Login Aplikasi':'Aktifkan Login Aplikasi';$('clientId').value=data.login.client_id;$('clientSecret').value='';$('appEntryUrl').value=data.login.callback||'';$('appEntryLink').hidden=!data.aplikasi.aktif||!data.login.callback;if(data.login.callback)$('appEntryLink').href=data.login.callback;$('appEntryMessage').textContent=data.aplikasi.aktif?'Petugas cukup membuka tautan ini dan memilih Masuk dengan Google.':'Tautan untuk petugas tersedia setelah Login Aplikasi diaktifkan oleh pemilik.';$('callbackUrl').value=data.login.callback||'';$('callback').textContent=data.login.callback||'URL /exec belum tersedia. Buat deployment web app salinan untuk uji login.';$('loginLink').hidden=!data.login.siap||!data.login.callback;if(data.login.callback)$('loginLink').href=data.login.callback+'?page=uji-login';renderDirectory();renderFoundation();renderPermohonan();}$('app').hidden=false;message(data.konfigurasi?(data.aplikasi&&data.aplikasi.aktif?'Direktori akses dimuat. Login aplikasi aktif; akses mengikuti peran dan penugasan Jenjang.':'Direktori akses dimuat. Akses petugas pada aplikasi utama masih belum diaktifkan.'):'Siapkan file spreadsheet akses terpisah untuk mulai mendata panitia.');return true;}catch(e){message(e.message||'Direktori gagal dimuat.',true);return false;}finally{busy=false;disabled();}}
 async function run(name,arg,onSuccess){if(busy)return;busy=true;disabled();message('Memproses perubahan…');try{const r=await rpc(name,arg);busy=false;if(onSuccess)onSuccess();const loaded=await load();if(loaded)message(r.pesan);}catch(e){message(e.message||'Perubahan belum terkonfirmasi. Muat ulang atau periksa transaksi akses.',true);}finally{busy=false;disabled();}}
+function renderPermohonan(){
+  const panel=$('applicationsCard'),list=$('applicationReviews');
+  panel.hidden=!Array.isArray(data.permohonan);
+  list.replaceChildren();
+  if(panel.hidden)return;
+  const labels={menunggu_verifikasi:'Menunggu verifikasi',perlu_perbaikan:'Perlu perbaikan',ditolak:'Ditolak',disetujui:'Disetujui',dibatalkan:'Dibatalkan'};
+  const actions={ambil:'Ambil',perbaikan:'Minta perbaikan',tolak:'Tolak',setujui:'Setujui'};
+  const selected=$('applicationReviewStatus').value;
+  const rows=data.permohonan.filter(p=>selected==='aktif'
+    ?['menunggu_verifikasi','perlu_perbaikan'].includes(p.status)
+    :!['menunggu_verifikasi','perlu_perbaikan'].includes(p.status));
+  for(const p of rows){
+    const tr=el('tr'),person=cell(p.nama,p.email),detail=cell(p.jenis==='reaktivasi'?'Reaktivasi · '+role(p.peran):role(p.peran));
+    if(p.cakupan)detail.append(el('p',p.cakupan));
+    if(p.keterangan)detail.append(el('p',p.keterangan));
+    const status=cell(labels[p.status]||p.status,p.penangan);
+    if(p.catatan)status.append(el('p',p.catatan));
+    const controls=el('td');
+    if(selected==='aktif'){
+      const head=data.pengguna.find(u=>u.id===data.fondasi.utama)?.email===data.pemilik;
+      const mine=p.penangan===data.pemilik;
+      const choices=mine?(p.status==='menunggu_verifikasi'?['perbaikan','tolak','setujui']:['tolak'])
+        :(!p.penangan||head?['ambil']:[]);
+      const note=el('input');
+      note.maxLength=700;note.placeholder='Catatan untuk pemohon';
+      note.setAttribute('aria-label','Catatan untuk '+p.nama);
+      if(mine)controls.append(note);
+      const buttons=el('div',null,'actions');
+      let pending=null;
+      for(const aksi of choices){
+        const b=el('button',aksi==='ambil'&&p.penangan?'Ambil alih':actions[aksi]);
+        b.type='button';
+        b.addEventListener('click',()=>{
+          const catatan=mine?note.value.trim():'';
+          if(['perbaikan','tolak'].includes(aksi)&&!catatan){
+            message('Isi catatan untuk pemohon.',true);note.focus();return;
+          }
+          if(aksi==='setujui'&&!confirm('Setujui permohonan dan aktifkan akun '+p.email+'?'))return;
+          if(!pending||pending.aksi!==aksi||pending.catatan!==catatan){
+            pending={id:p.id,versi:p.versi,aksi,catatan,id_permintaan:crypto.randomUUID()};
+          }
+          run('tanganiPermohonanAksesPanitia',pending);
+        });
+        buttons.append(b);
+      }
+      controls.append(buttons);
+    }
+    tr.append(person,detail,status,controls);list.append(tr);
+  }
+  if(!rows.length){
+    const tr=el('tr'),empty=cell('Tidak ada permohonan.');
+    empty.colSpan=4;tr.append(empty);list.append(tr);
+  }
+}
+$('applicationReviewStatus').addEventListener('change',renderPermohonan);
+$('sendApplicationEmails').addEventListener('click',()=>{
+  if(confirm('Kirim hingga 20 pemberitahuan keputusan ke email pemohon?'))run('kirimNotifikasiPermohonanAksesPanitia');
+});
 let headRequest=null;
 function renderFoundation(){
   const f=data.fondasi;
   $('foundationCard').hidden=!f;
+  $('applicationEmailsCard').hidden=!data.emailPermohonan;
+  if(data.emailPermohonan){
+    const q=data.emailPermohonan;
+    $('applicationEmailStatus').textContent=q.menunggu+' menunggu · '+q.perlu_diperiksa+' perlu diperiksa di Antrian_Email';
+  }
   if(!f)return;
   const head=data.pengguna.find(u=>u.id===f.utama);
   $('currentHeadAdmin').textContent=head?'Saat ini: '+head.nama:'Fondasi akses belum disiapkan.';
@@ -771,6 +862,137 @@ function daftarJenjangAkses_(){
   const programs=new Map(read('Program',['id_program','nama_program']).map(p=>[teksAkses_(p.id_program),teksAkses_(p.nama_program)]));
   return read('Jenjang',['id_jenjang','id_program','nama_jenjang']).filter(j=>programs.has(teksAkses_(j.id_program))).map(j=>({id:teksAkses_(j.id_jenjang),program:teksAkses_(j.id_program),nama:teksAkses_(j.nama_jenjang),nama_program:programs.get(teksAkses_(j.id_program))}));
 }
+/** T3: penanganan permohonan menggunakan transaksi akses yang dapat dipulihkan oleh pemilik. */
+function daftarPermohonanAdmin_(book){
+  const rows=tabelAkses_(book,'Permohonan').records.map(r=>r.data).reverse()
+    .sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at));
+  const selected=rows.filter(statusAktifPemohon_).concat(rows.filter(r=>!statusAktifPemohon_(r)).slice(0,30));
+  const ids=new Set(selected.map(r=>r.id_permohonan)),notes=new Map();
+  for(const {data:r} of tabelAkses_(book,'Riwayat_Permohonan').records){
+    if(ids.has(r.id_permohonan)&&['perbaikan','tolak','setujui'].includes(r.aksi))notes.set(r.id_permohonan,r.catatan_pemohon);
+  }
+  return selected.map(r=>({...permohonanAmanPemohon_(r),nama:r.nama_pemohon,email:r.email_pemohon,
+    penangan:r.penangan,catatan:notes.get(r.id_permohonan)||''}));
+}
+function tanganiPermohonanAksesPanitia(d){
+  pemilikAkses_();d=d||{};
+  const input={id:teksAkses_(d.id),versi:d.versi,aksi:teksAkses_(d.aksi),catatan:teksPemohon_(d.catatan,700,'Catatan')};
+  if(!/^PMH-[a-zA-Z0-9-]{1,80}$/.test(input.id)||!Number.isSafeInteger(input.versi)||input.versi<1||
+    !['ambil','perbaikan','tolak','setujui'].includes(input.aksi))throw Error('Tindakan permohonan tidak valid.');
+  if(['perbaikan','tolak'].includes(input.aksi)&&!input.catatan)throw Error('Isi catatan untuk pemohon.');
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    periksaUlangSesiPanitia_();
+    const actor=pemilikAkses_(),cfg=konfigurasiPemohon_(),book=bukuAkses_();
+    const result=perubahanAkses_(book,'PERMOHONAN',input,d.id_permintaan,actor,tx=>{
+      const dir=direktoriAkses_(book);
+      const cocok=()=>tabelAkses_(book,'Permohonan').records.filter(r=>r.data.id_permohonan===input.id);
+      const original=cocok();
+      if(original.length!==1)throw Error('Permohonan tidak ditemukan atau duplikat.');
+      const sub=original[0].data.sub_pemohon;
+      if(typeof sub!=='string'||!/^[A-Za-z0-9_-]{1,255}$/.test(sub))throw Error('Identitas pemohon tidak valid.');
+      pulihkanPenulisanPemohon_(book,cfg,sub);
+      const current=cocok(),before=current[0]?.data;
+      if(current.length!==1||before.sub_pemohon!==sub||before.versi!==input.versi||!statusAktifPemohon_(before))
+        throw Error('Permohonan berubah. Muat ulang daftar sebelum melanjutkan.');
+      const head=actor===emailAkses_(dir.fondasi.utama.email_google);
+      const mine=before.penangan===actor;
+      if(input.aksi==='ambil'){
+        if(mine||(before.penangan&&!head))throw Error('Permohonan sudah diambil Admin.');
+      }else if(!mine){
+        throw Error('Ambil permohonan sebelum mengambil keputusan.');
+      }
+      if(['perbaikan','setujui'].includes(input.aksi)&&before.status!=='menunggu_verifikasi')
+        throw Error('Tunggu perbaikan dari pemohon.');
+      const now=new Date(),rows=[];
+      const status={ambil:before.status,perbaikan:'perlu_perbaikan',tolak:'ditolak',setujui:'disetujui'}[input.aksi];
+      const after={...before,status,penangan:actor,versi:before.versi+1,updated_at:now};
+      if(input.aksi==='ambil')after.diambil_pada=now;
+      if(input.aksi==='setujui'){
+        const identity={email:emailAkses_(before.email_pemohon),sub};
+        if(!['pendaftaran','reaktivasi'].includes(before.jenis)||jenisIdentitasPemohon_(dir.pengguna.records,identity)!==before.jenis)
+          throw Error('Status akun pemohon sudah berubah. Periksa direktori akses.');
+        let oldUser=null,newUser;
+        if(before.jenis==='reaktivasi'){
+          oldUser=dir.pengguna.records.find(r=>r.data.google_sub===sub)?.data;
+          if(!oldUser||oldUser.id_pengguna!==before.id_pengguna||oldUser.peran!==before.peran_diminta)
+            throw Error('Akun atau peran reaktivasi berubah. Periksa direktori akses.');
+          if(peranEfektifAkses_(dir,oldUser).includes('admin_pelatihan')&&!head)
+            throw Error('Hanya Admin Utama yang dapat menyetujui reaktivasi akun Admin.');
+          newUser={...oldUser,status:'aktif',updated_at:now};
+        }else{
+          if(!['petugas_kelas','pengajar'].includes(before.peran_diminta))throw Error('Peran permohonan tidak valid.');
+          if(dir.pengguna.records.length>=1000)throw Error('Batas 1.000 pengguna tercapai.');
+          const nama=teksPemohon_(before.nama_pemohon,100,'Nama pemohon');
+          if(!nama)throw Error('Nama pemohon tidak tersedia.');
+          newUser={id_pengguna:'USR-'+Utilities.getUuid(),nama,email_google:identity.email,google_sub:sub,
+            peran:before.peran_diminta,status:'aktif',created_at:now,updated_at:now};
+        }
+        after.id_pengguna=newUser.id_pengguna;
+        rows.push({sheet:'Pengguna',id:newUser.id_pengguna,before:oldUser,after:newUser});
+      }
+      if(tabelAkses_(book,'Riwayat_Permohonan').sheet.getLastRow()>=10001)throw Error('Riwayat permohonan penuh.');
+      const id_event='RPH-'+hashAkses_(tx);
+      rows.push({sheet:'Permohonan',id:input.id,before,after},
+        {sheet:'Riwayat_Permohonan',id:id_event,before:null,after:{id_event,id_permohonan:input.id,aksi:input.aksi,
+          status_sebelum:before.status,status_sesudah:status,oleh:actor,waktu:now,
+          catatan_pemohon:input.aksi==='ambil'?'':input.catatan,catatan_internal:''}});
+      if(input.aksi!=='ambil'){
+        if(tabelAkses_(book,'Antrian_Email').sheet.getLastRow()>=10001)throw Error('Antrian email permohonan penuh.');
+        const id_email='EML-'+hashAkses_(tx);
+        rows.push({sheet:'Antrian_Email',id:id_email,before:null,after:{id_email,jenis:'permohonan_'+status,
+          penerima:emailAkses_(before.email_pemohon),subjek:'Pembaruan permohonan akses pelatihan',
+          status:'menunggu',percobaan:0,kesalahan:'',created_at:now,updated_at:now}});
+      }
+      return {sheet:'Permohonan',id:input.id,action:input.aksi,before,rows};
+    });
+    return {...result,pesan:({ambil:'Permohonan diambil.',perbaikan:'Permintaan perbaikan tersedia bagi pemohon.',
+      tolak:'Permohonan ditolak.',setujui:'Permohonan disetujui dan akun aktif.'})[input.aksi]};
+  }finally{lock.releaseLock();}
+}
+
+function kirimNotifikasiPermohonanAksesPanitia(){
+  if(konteksSesiPanitia_)throw Error('Gunakan panel pemilik pada spreadsheet.');
+  wajibPemilikAsliAkses_();
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const book=bukuAkses_(),url=callbackGoogleAkses_();
+    if(!url)throw Error('URL aplikasi belum tersedia.');
+    if(transaksiPermohonanTertunda_(book))throw Error('Pulihkan transaksi akses sebelum mengirim email.');
+    const group=tabelAkses_(book,'Antrian_Email');
+    const messages={
+      permohonan_perlu_perbaikan:'Admin meminta perbaikan pada permohonan akses Anda.',
+      permohonan_ditolak:'Permohonan akses Anda telah ditolak.',
+      permohonan_disetujui:'Permohonan akses Anda telah disetujui. Akun Anda sudah aktif.'
+    };
+    const pending=group.records.filter(({data:r})=>r.status==='menunggu'&&Object.prototype.hasOwnProperty.call(messages,r.jenis));
+    if(!pending.length)return {sukses:true,pesan:'Tidak ada notifikasi email yang menunggu.'};
+    const limit=Math.min(20,MailApp.getRemainingDailyQuota());
+    if(limit<1)throw Error('Kuota email harian telah habis.');
+    let sent=0,uncertain=0;
+    for(const {data:before} of pending.slice(0,limit)){
+      const penerima=emailAkses_(before.penerima);
+      const update=(old,status,kesalahan='')=>{
+        const after={...old,status,kesalahan,updated_at:new Date(),
+          percobaan:status==='mengirim'?old.percobaan+1:old.percobaan};
+        siapkanBarisRencanaAkses_(book,{sheet:'Antrian_Email',id:old.id_email,before:old,after},false)();
+        return after;
+      };
+      const sending=update(before,'mengirim');
+      try{
+        MailApp.sendEmail(penerima,before.subjek,messages[before.jenis]+'\n\nPeriksa status di '+url+'?page=ajukan-akses');
+      }catch(e){
+        update(sending,'perlu_diperiksa','Pengiriman belum terkonfirmasi.');
+        uncertain++;
+        continue;
+      }
+      update(sending,'terkirim');
+      sent++;
+    }
+    return {sukses:true,pesan:sent+' email terkirim. '+uncertain+' pengiriman perlu diperiksa. '+Math.max(0,pending.length-limit)+' masih menunggu.'};
+  }finally{lock.releaseLock();}
+}
+
 function muatManajemenAksesPanitia(){
   const actor=pemilikAkses_(),cfg=konfigurasiAkses_(),oauth=konfigurasiGoogleAkses_();
   const base={sukses:true,pemilik:actor,konfigurasi:cfg?{id:cfg.id,status:cfg.status,url:'https://docs.google.com/spreadsheets/d/'+cfg.id+'/edit'}:null,aplikasi:{aktif:aplikasiPanitiaAktif_()},login:{siap:Boolean(oauth),client_id:oauth?oauth.client_id:'',callback:callbackGoogleAkses_(),catatan:'Uji identitas saja. Pembatasan petugas pada aplikasi utama belum diaktifkan.'}};
@@ -779,7 +1001,13 @@ function muatManajemenAksesPanitia(){
   try{
     const book=bukuAkses_(),dir=direktoriAkses_(book,true),groups=dir.groups;let levels=[],warning='';try{levels=daftarJenjangAkses_();}catch(e){warning='Daftar Jenjang belum tersedia. Pastikan persiapan struktur selesai.';}
     const valid=new Set(levels.map(j=>j.id+'|'+j.program));
-    return Object.assign(base,{fondasi:{siap:Boolean(dir.fondasi),native:!konteksSesiPanitia_,
+    let emailPermohonan=null;
+    if(dir.fondasi&&!konteksSesiPanitia_){
+      const rows=tabelAkses_(book,'Antrian_Email').records.map(r=>r.data).filter(r=>teksAkses_(r.jenis).startsWith('permohonan_'));
+      emailPermohonan={menunggu:rows.filter(r=>r.status==='menunggu').length,
+        perlu_diperiksa:rows.filter(r=>['mengirim','perlu_diperiksa'].includes(r.status)).length};
+    }
+    return Object.assign(base,{emailPermohonan,permohonan:dir.fondasi?daftarPermohonanAdmin_(book):null,fondasi:{siap:Boolean(dir.fondasi),native:!konteksSesiPanitia_,
       utama:dir.fondasi?.utama.id_pengguna||'',bolehAlih:Boolean(dir.fondasi&&konteksSesiPanitia_?.id===dir.fondasi.utama.id_pengguna)},pengguna:dir.pengguna.records.map(r=>{const d=r.data;return {id:d.id_pengguna,nama:d.nama,email:d.email_google,peran:d.peran,status:d.status,google_terhubung:Boolean(d.google_sub),versi:hashAkses_(JSON.stringify(d))};}),
       penugasan:dir.penugasan.records.map(r=>{const d=r.data;return {id:d.id_penugasan,pengguna:d.id_pengguna,program:d.id_program,jenjang:d.id_jenjang,status:d.status,relasi_valid:valid.has(d.id_jenjang+'|'+d.id_program),versi:hashAkses_(JSON.stringify(d))};}),jenjang:levels,peringatan:warning,
       tertunda:Array.from(groups.values()).filter(r=>teksAkses_(r.status_transaksi).toUpperCase()!=='SELESAI').map(r=>({id:r.id_permintaan,jenis:r.jenis_data,target:r.id_target,status:r.status_transaksi})),
@@ -968,7 +1196,7 @@ function fungsiAplikasiPanitia_(){return {
  muatBobotNilaiAkhirIndex,simpanBobotNilaiAkhirIndex,hitungJPSesiIndex,simpanValidasiPerilakuIndex,simpanAturanPerilakuProgramIndex,muatKelolaProgramIndex,tambahProgramIndex,tambahSesiIndex:tambahSesiPengajar_,tambahJenjangProgramIndex,
  pulihkanPembuatanSesiIndex,pratinjauImporPesertaIndex,cariPesertaLamaIndex,imporPesertaProgramIndex,pulihkanImporPesertaIndex,periksaDataIndex,muatEditDataIndex,simpanEditDataIndex,pulihkanEditDataIndex,tambahIndikatorIndex,muatRingkasanPesertaIndex,
  pratinjauHapusDataIndex,hapusDataIndex,muatPenghapusanTertundaIndex,lanjutkanPenghapusanIndex,muatMasterPesertaHapusIndex,muatPratinjauLaporanProgram,buatPDFLaporanProgram,otorisasiLaporanProgram,
- muatManajemenAksesPanitia,simpanPenggunaPanitia,simpanPenugasanPanitia,pulihkanTransaksiAksesPanitia,alihkanAdminUtamaPanitia,
+ muatManajemenAksesPanitia,tanganiPermohonanAksesPanitia,simpanPenggunaPanitia,simpanPenugasanPanitia,pulihkanTransaksiAksesPanitia,alihkanAdminUtamaPanitia,
  muatEvaluasiPanitiaSesi:muatEvaluasiPanitiaSesi_,simpanEvaluasiPanitiaSesi:simpanEvaluasiPanitiaSesi_,muatEvaluasiPengajarSesi:muatEvaluasiPengajarSesi_,simpanEvaluasiPengajarSesi:simpanEvaluasiPengajarSesi_,muatStatusRekapPenilaian:muatStatusRekapPenilaian_,perbaruiRekapPenilaian:perbaruiRekapPenilaian_,muatKelolaPengajar:muatKelolaPengajar_,tetapkanPengajarSesi:tetapkanPengajarSesi_,muatEvaluasiPesertaSesi:muatEvaluasiPesertaSesi_,simpanEvaluasiPesertaSesi:simpanEvaluasiPesertaSesi_,
  muatDaftarVerifikasiSesiPanitia:muatDaftarVerifikasiSesiPanitia_,muatVerifikasiSesiPanitia:muatVerifikasiSesiPanitia_,ajukanVerifikasiSesiPanitia:ajukanVerifikasiSesiPanitia_,putuskanVerifikasiSesiPanitia:putuskanVerifikasiSesiPanitia_,
  muatPengajuanKoreksiPanitia:muatPengajuanKoreksiPanitia_,putuskanPengajuanKoreksiPanitia:putuskanPengajuanKoreksiPanitia_

@@ -1,5 +1,10 @@
 # Changelog
 
+## 30 November 2026 — T3 persetujuan Admin
+- Admin mengambil, meminta perbaikan, menolak atau menyetujui permohonan dari Manajemen Akses.
+- Persetujuan menyimpan akun, hasil permohonan, riwayat dan antrean email dalam transaksi yang bisa dipulihkan.
+- Pemohon dapat melihat hasil di Ajukan Akses. Pemilik spreadsheet dapat mengirim pemberitahuan dari panel Manajemen Akses Panitia.
+
 ## 29 November 2026 — T2 pendaftaran mandiri
 - Pemohon cukup memilih peran. Program/Jenjang dan Keterangan opsional.
 - Tambah halaman Ajukan Akses, OAuth pemohon, status permohonan, dan reaktivasi.
