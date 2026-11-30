@@ -1,5 +1,9 @@
 # Changelog
 
+## 30 November 2026 — T8 pemuatan Manajemen Akses
+- Muat panel permohonan setelah direktori.
+- Baca satu jurnal saat Audit difilter menurut sumber dan tambahkan pengukuran per sumber.
+
 ## 30 November 2026 — T7 UI Manajemen Akses
 - Beri jarak antartombol, terutama pada tindakan di tabel dan dialog. Pisahkan kolom tautan dari tombol di kartu Tautan Masuk Aplikasi dan perjelas teks Buka Aplikasi.
 - Tampilkan 10 baris per halaman pada Operasional, Penugasan Tercatat, dan Riwayat Perubahan Akses.

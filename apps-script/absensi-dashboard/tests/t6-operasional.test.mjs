@@ -196,3 +196,30 @@ test('T7 operational and access history lists page through older rows without ov
   assert.equal(last.halaman,Math.ceil(last.total/10)-1);
   assert.ok(last.baris.length>0&&last.baris.length<=10);
 });
+
+test('T8 skips applicant tables on initial view and only reads the selected audit source',()=>{
+  const {t,c,admin,staff,call}=setup(pengajarHarness());
+  const table=c.tabelAkses_,read=[];
+  c.tabelAkses_=(book,name)=>{read.push(name);return table(book,name);};
+  appendAccess(t,'Permohonan',{id_permohonan:'PMH-T8',status:'menunggu_verifikasi',nama_pemohon:'Pemohon T8'});
+  const baseline=call(admin,'muatManajemenAksesPanitia');
+  const baselineCalls=read.length;
+  assert.ok(baseline.permohonan.length);
+  read.length=0;
+  const brief=call(admin,'muatManajemenAksesPanitia',{tundaPermohonan:true});
+  assert.equal(read.length,baselineCalls-2);
+  assert.ok(!read.includes('Permohonan')&&!read.includes('Riwayat_Permohonan'));
+  assert.deepEqual({...brief,permohonan:baseline.permohonan},baseline);
+  assert.deepEqual(call(admin,'muatPermohonanAdmin').permohonan,baseline.permohonan);
+  assert.throws(()=>call(staff,'muatPermohonanAdmin'),/AKSES_DITOLAK/);
+  const all=call(admin,'lihatAuditLogT6',{}).baris;
+  read.length=0;
+  const evaluation=c.tabelEvaluasi_;
+  c.tabelEvaluasi_=()=>{throw Error('Sumber evaluasi tidak perlu dibuka');};
+  try{
+    const chosen=call(admin,'lihatAuditLogT6',{sumber:'Riwayat_Akses'});
+    assert.ok(chosen.baris.length);
+    assert.ok(all.filter(r=>r.sumber==='Riwayat_Akses').every(r=>chosen.baris.some(v=>v.target===r.target&&v.aksi===r.aksi)));
+    assert.ok(!read.includes('Audit_Aplikasi')&&!read.includes('Riwayat_Permohonan'));
+  }finally{c.tabelEvaluasi_=evaluation;}
+});

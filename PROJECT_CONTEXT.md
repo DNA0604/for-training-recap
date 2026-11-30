@@ -2,6 +2,9 @@
 
 Status updated: 30 November 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## T8: pemuatan Manajemen Akses — 30 November 2026
+Log T7 menunjukkan isi RPC Manajemen Akses dan Audit mendominasi waktu. Direktori tampil sebelum panel permohonan selesai dimuat. Audit dengan satu sumber membaca jurnal yang dipilih. [Data awal dan panduan ukur ulang](apps-script/absensi-dashboard/docs/T8_PEMUATAN_MANAJEMEN_AKSES.md).
+
 ## T7: UI Manajemen Akses — 30 November 2026
 Tombol di panel Manajemen Akses diberi jarak. Operasional, Penugasan Tercatat, dan Riwayat Perubahan Akses menampilkan maksimal 10 baris per halaman dengan Kembali dan Berikutnya. Ganti **Akses.gs** dan **Operasional.gs** pada salinan T6.
 

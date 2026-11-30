@@ -30,26 +30,28 @@ function halamanCatatanOperasional_(rows,query){
 }
 function lihatAuditLogT6(query){
   pemilikAkses_();
-  const book=bukuAkses_(),rows=[];
+  const source=teksAkses_(query?.sumber),rows=[];
+  const matches=name=>!source||name===source;
+  const book=(!source||['Riwayat_Akses','Riwayat_Permohonan','Audit_Aplikasi'].includes(source))?bukuAkses_():null;
   function add(sumber,waktu,aksi,target,oleh,status,ringkasan){
     rows.push({sumber,waktu:waktuOperasional_(waktu),aksi:teksAkses_(aksi),target:teksAkses_(target),
       oleh:teksAkses_(oleh),status:teksAkses_(status),ringkasan:teksAkses_(ringkasan)});
   }
-  for(const {data:r} of tabelAkses_(book,'Riwayat_Akses').records)
+  if(matches('Riwayat_Akses'))for(const {data:r} of ukurTahap_('audit_akses',()=>tabelAkses_(book,'Riwayat_Akses').records))
     add('Riwayat_Akses',r.waktu,r.aksi,r.id_target,r.oleh,r.status_transaksi,'');
-  for(const r of tabelIndex_('Riwayat_Validasi',['jenis_tindakan','id_referensi','waktu_perubahan']).records)
+  if(matches('Riwayat_Validasi'))for(const r of ukurTahap_('audit_validasi',()=>tabelIndex_('Riwayat_Validasi',['jenis_tindakan','id_referensi','waktu_perubahan']).records))
     add('Riwayat_Validasi',r.waktu_perubahan,r.jenis_tindakan,r.id_referensi,r.diubah_oleh,r.status_transaksi,'');
-  if(konfigurasiEvaluasi_()?.status==='SIAP'){
-    for(const r of tabelEvaluasi_('Pengajar_Sesi').records)
+  if(matches('Pengajar_Sesi')&&konfigurasiEvaluasi_()?.status==='SIAP'){
+    for(const r of ukurTahap_('audit_pengajar',()=>tabelEvaluasi_('Pengajar_Sesi').records))
       add('Pengajar_Sesi',r.waktu,'Penugasan pengajar',r.id_sesi,r.oleh,'','');
   }
-  if(PropertiesService.getScriptProperties().getProperty(kunciFondasiAkses_(book))==='aktif'){
-    for(const {data:r} of tabelAkses_(book,'Riwayat_Permohonan').records)
+  if(book&&(matches('Riwayat_Permohonan')||matches('Audit_Aplikasi'))&&PropertiesService.getScriptProperties().getProperty(kunciFondasiAkses_(book))==='aktif'){
+    if(matches('Riwayat_Permohonan'))for(const {data:r} of ukurTahap_('audit_permohonan',()=>tabelAkses_(book,'Riwayat_Permohonan').records))
       add('Riwayat_Permohonan',r.waktu,r.aksi,r.id_permohonan,r.oleh,r.status_sesudah,'');
-    for(const {data:r} of tabelAkses_(book,'Audit_Aplikasi').records)
+    if(matches('Audit_Aplikasi'))for(const {data:r} of ukurTahap_('audit_aplikasi',()=>tabelAkses_(book,'Audit_Aplikasi').records))
       add('Audit_Aplikasi',r.waktu,r.jenis,r.id_target,r.pelaku,'',r.ringkasan);
   }
-  return halamanCatatanOperasional_(rows,query);
+  return ukurTahap_('audit_saring_urut',()=>halamanCatatanOperasional_(rows,query));
 }
 function lihatGoogleSubjectIdT6(id){
   pemilikAkses_();
