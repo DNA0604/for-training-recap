@@ -2,7 +2,11 @@
 
 Status updated: 30 November 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## T4: peran ganda — 30 November 2026
+Sesi memakai peran utama saat login baru dan dapat beralih ke peran efektif lain. Pemilihan peran membatasi RPC, Jenjang, dan sesi mengajar. Admin dapat mengelola peran tambahan dari Manajemen Akses sesuai aturan Admin Utama. Ganti **Akses.gs** dan **Evaluasi.gs** pada salinan T3. [Panduan T4](apps-script/absensi-dashboard/docs/T4_PERAN_GANDA.md).
+
 ## T3: persetujuan Admin dan notifikasi — 30 November 2026
+Pengguna melaporkan pengujian T3 pada deployment berhasil tanpa kendala.
 Admin Pelatihan dapat mengambil, meminta perbaikan, menolak, dan menyetujui permohonan dari Manajemen Akses. Persetujuan membuat akun tertaut Google atau mengaktifkan akun lama. Pemohon dapat memeriksa hasil via Ajukan Akses. Keputusan masuk antrean email yang dikirim dari panel pemilik. Ganti **Akses.gs** untuk memasang T3 pada salinan T2. [Panduan T3](apps-script/absensi-dashboard/docs/T3_PERSETUJUAN_ADMIN.md).
 
 ## T2: pendaftaran mandiri dan reaktivasi — 29 November 2026

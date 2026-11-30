@@ -1,5 +1,10 @@
 # Changelog
 
+## 30 November 2026 — T4 peran ganda
+- Peran aktif tersimpan di sesi dan menentukan izin serta cakupan. Pengguna dapat berganti peran tanpa login ulang.
+- Manajemen Akses mendukung penambahan dan pencabutan peran tambahan. Penugasan Jenjang serta Pengajar mengenali peran efektif.
+- Pengguna mengonfirmasi pengujian T3 pada deployment berjalan tanpa kendala.
+
 ## 30 November 2026 — T3 persetujuan Admin
 - Admin mengambil, meminta perbaikan, menolak atau menyetujui permohonan dari Manajemen Akses.
 - Persetujuan menyimpan akun, hasil permohonan, riwayat dan antrean email dalam transaksi yang bisa dipulihkan.
