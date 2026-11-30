@@ -173,3 +173,26 @@ test('T6 owner installs and removes only the two operations schedules',()=>{
   c.hentikanJadwalOperasionalT6_();
   assert.deepEqual(triggers.map(t=>t.getHandlerFunction()),['other_trigger']);
 });
+
+test('T7 operational and access history lists page through older rows without overlap',()=>{
+  const {t,admin,staff,call}=setup();
+  for(let i=1;i<=61;i++)appendAccess(t,'Riwayat_Akses',{
+    id_riwayat:'AKR-t7-'+i,jenis_data:'Pengguna',id_target:'USR-t7-'+i,aksi:'ubah_pengguna',
+    oleh:'owner@test.invalid',waktu:new Date(2026,10,30,1,0,i),id_permintaan:'T7-'+i,status_transaksi:'SELESAI'
+  });
+  const directory=call(admin,'muatManajemenAksesPanitia');
+  const initial=call(admin,'lihatRiwayatPerubahanAkses',0),second=call(admin,'lihatRiwayatPerubahanAkses',1);
+  assert.deepEqual(directory.riwayat,initial.baris);
+  assert.equal(directory.riwayatTotal,initial.total);
+  assert.equal(initial.baris.length,10);
+  assert.equal(second.baris.length,10);
+  assert.equal(second.baris[0].target,'USR-t7-51');
+  assert.equal(call(admin,'lihatRiwayatPerubahanAkses',5).baris[0].target,'USR-t7-11');
+  assert.throws(()=>call(staff,'lihatRiwayatPerubahanAkses',0),/AKSES_DITOLAK/);
+  const audit=call(admin,'lihatAuditLogT6',{sumber:'Riwayat_Akses',halaman:1});
+  assert.equal(audit.baris.length,10);
+  assert.equal(audit.halaman,1);
+  const last=call(admin,'lihatAuditLogT6',{sumber:'Riwayat_Akses',halaman:9999});
+  assert.equal(last.halaman,Math.ceil(last.total/10)-1);
+  assert.ok(last.baris.length>0&&last.baris.length<=10);
+});

@@ -2,7 +2,11 @@
 
 Status updated: 30 November 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## T7: UI Manajemen Akses — 30 November 2026
+Tombol di panel Manajemen Akses diberi jarak. Operasional, Penugasan Tercatat, dan Riwayat Perubahan Akses menampilkan maksimal 10 baris per halaman dengan Kembali dan Berikutnya. Ganti **Akses.gs** dan **Operasional.gs** pada salinan T6.
+
 ## T6: Operasional — 30 November 2026
+Pengguna mengonfirmasi T6 sudah dipasang pada deployment.
 Admin membuka audit gabungan, log kesalahan dan antrean email. Ekspor peserta CSV/Excel mengikuti peran dan Jenjang, dan unduhan dicatat. Pemilik dapat mengirim ulang antrean serta menyiapkan cadangan bulanan tiga spreadsheet. Keputusan pencadangan folder bukti tetap mengikuti D5 pada rancangan. [Panduan T6](apps-script/absensi-dashboard/docs/T6_OPERASIONAL.md).
 
 ## T5: Pengajar dan peserta — 30 November 2026

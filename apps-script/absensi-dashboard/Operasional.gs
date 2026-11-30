@@ -23,11 +23,10 @@ function waktuOperasional_(time){
 }
 function halamanCatatanOperasional_(rows,query){
   const q=query||{},source=teksAkses_(q.sumber),search=teksAkses_(q.cari).toLowerCase().slice(0,120);
-  const page=Math.min(2000,Math.max(0,Math.floor(Number(q.halaman)||0)));
   const filtered=rows.filter(r=>(!source||r.sumber===source)&&(!search||
     [r.aksi,r.target,r.oleh,r.ringkasan,r.status].some(v=>teksAkses_(v).toLowerCase().includes(search))));
   filtered.sort((a,b)=>b.waktu.localeCompare(a.waktu));
-  return {sukses:true,halaman:page,total:filtered.length,baris:filtered.slice(page*30,page*30+30)};
+  return {sukses:true,...halamanDaftarAkses_(filtered,q.halaman)};
 }
 function lihatAuditLogT6(query){
   pemilikAkses_();

@@ -1,5 +1,9 @@
 # Changelog
 
+## 30 November 2026 — T7 UI Manajemen Akses
+- Beri jarak antartombol, terutama pada tindakan di tabel dan dialog.
+- Tampilkan 10 baris per halaman pada Operasional, Penugasan Tercatat, dan Riwayat Perubahan Akses.
+
 ## 30 November 2026 — T6 Operasional
 - Tambah ekspor Peserta Program sesuai cakupan, audit ekspor, audit gabungan, Log Kesalahan, dan Google Subject ID khusus Admin Utama.
 - Pisahkan pengiriman email dari ScriptLock. Tambah antre ulang, notifikasi penugasan Pengajar, dan pemicu khusus pemilik.

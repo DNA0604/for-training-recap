@@ -671,6 +671,12 @@ complete();}());
  return html.replace('__STYLE__',gayaHalamanAkses_()).replace('__CONFIG__',()=>jsonHalamanAkses_(cfg));
 }
 function halamanManajemenAkses_(){return String.raw`<!doctype html><html lang="id"><head><base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manajemen Akses Panitia</title>__STYLE__</head><body>
+<style>
+#directory .table-actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:12px}
+#directory .table-actions:not(:first-child){margin-top:10px}
+#directory #closeExtraRoles{margin-top:12px}
+#googleSubjectDialog form{display:grid;gap:12px}
+</style>
 <header class="head"><div><div class="eyebrow">Persiapan akun dan penugasan</div><h1>Manajemen Akses Panitia</h1></div><div class="actions"><button id="reload" type="button">Muat Ulang</button><button id="close" type="button">Tutup</button></div></header>
 <p class="notice">Data akun disimpan pada spreadsheet terpisah. Pendataan akun dan uji identitas <strong>tidak otomatis membuat sesi aplikasi</strong>. Akses operasional mengikuti aktivasi login, peran dan penugasan Jenjang.</p><p id="message" role="status" aria-live="polite">Memuat konfigurasi…</p>
 <main id="app" hidden><section id="setupCard" class="card"><h2>Spreadsheet Akses Panitia</h2><p class="muted">Isi tautan/ID file akses yang dimiliki akun pemilik database. Kosongkan untuk membuat file baru. Database pelatihan tidak digunakan sebagai direktori akun.</p><form id="setupForm"><div class="field"><label for="accessSheet">Tautan atau ID spreadsheet akses</label><input id="accessSheet" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"></div><button class="primary" type="submit">Siapkan / Sambungkan File Akses</button></form></section>
@@ -697,10 +703,9 @@ function halamanManajemenAkses_(){return String.raw`<!doctype html><html lang="i
   <div class="field"><label for="operationsSource">Sumber atau status</label><select id="operationsSource"></select></div>
   <div class="field"><label for="operationsSearch">Cari tindakan, target, atau pelaku</label><input id="operationsSearch" type="search" maxlength="120"></div>
   <div class="actions"><button id="operationsLoad" type="button">Muat Catatan</button>
-    <button id="operationsPrev" type="button" disabled>Sebelumnya</button><button id="operationsNext" type="button" disabled>Berikutnya</button>
   </div>
   <p id="operationsStatus" role="status" class="muted"></p>
-  <div class="scroll"><table><thead><tr><th>Waktu Jakarta</th><th>Sumber</th><th>Tindakan</th><th>Target</th><th>Pelaku</th><th>Status</th></tr></thead><tbody id="operationsRows"></tbody></table></div>
+  <div class="scroll"><table><thead><tr><th>Waktu Jakarta</th><th>Sumber</th><th>Tindakan</th><th>Target</th><th>Pelaku</th><th>Status</th></tr></thead><tbody id="operationsRows"></tbody></table></div><div class="pager" id="operationsPager" hidden><span id="operationsPageInfo" role="status"></span><div class="actions"><button id="operationsPrev" type="button">Kembali</button><button id="operationsNext" type="button">Berikutnya</button></div></div>
 </section>
 <dialog id="googleSubjectDialog" aria-labelledby="googleSubjectTitle">
   <form method="dialog"><h2 id="googleSubjectTitle">Google Subject ID</h2>
@@ -713,9 +718,9 @@ function halamanManajemenAkses_(){return String.raw`<!doctype html><html lang="i
   <div class="actions" id="extraRoleButtons"></div>
   <button type="button" id="closeExtraRoles">Tutup</button>
 </section>
-<section class="card"><h2>Penugasan Tercatat</h2><div class="scroll"><table><thead><tr><th>Panitia</th><th>Program / Jenjang</th><th>Status</th><th>Tindakan</th></tr></thead><tbody id="assignments"></tbody></table></div><p class="muted small">Penugasan yang kehilangan referensi program/Jenjang tetap terlihat untuk diperiksa dan tidak digunakan sebagai cakupan uji identitas.</p></section>
+<section class="card"><h2>Penugasan Tercatat</h2><div class="scroll"><table><thead><tr><th>Panitia</th><th>Program / Jenjang</th><th>Status</th><th>Tindakan</th></tr></thead><tbody id="assignments"></tbody></table></div><div class="pager" id="assignmentPager" hidden><span id="assignmentPageInfo" role="status"></span><div class="actions"><button id="assignmentPrev" type="button">Kembali</button><button id="assignmentNext" type="button">Berikutnya</button></div></div><p class="muted small">Penugasan yang kehilangan referensi program/Jenjang tetap terlihat untuk diperiksa dan tidak digunakan sebagai cakupan uji identitas.</p></section>
 <section class="card" id="googleConfigCard"><h2>Konfigurasi Login Google</h2><p class="muted">Gunakan OAuth Client bertipe Web application dari Google Cloud pada proyek pengujian. Salin Web app URL dari Deploy → Manage deployments ke kolom di bawah, lalu daftarkan URL yang sama sebagai Authorized redirect URI; untuk External dengan status Testing, tambahkan email panitia sebagai test user.</p><p id="callback" class="notice break"></p><form id="oauthForm"><div class="field"><label for="callbackUrl">URL deployment web app (/exec)</label><input id="callbackUrl" type="url" required autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"><p class="muted small">Pastikan URL ini milik proyek Apps Script salinan ini dan dapat dibuka. Gunakan URL /exec, tanpa ?page=uji-login. Deteksi otomatis dapat menunjuk deployment lain; ubah kolom ini jika berbeda.</p></div><div class="field"><label for="clientId">OAuth Client ID</label><input id="clientId" required autocomplete="off" placeholder="…apps.googleusercontent.com"></div><div class="field"><label for="clientSecret">OAuth Client Secret</label><input id="clientSecret" type="password" autocomplete="new-password" placeholder="Isi saat pertama kali atau saat mengganti Client ID"></div><div class="actions"><button type="submit">Simpan Konfigurasi Google</button><a id="loginLink" class="button primary" target="_blank" rel="noopener noreferrer" hidden>Diagnostik Identitas</a></div></form><p class="muted small">Client Secret hanya disimpan pada ScriptProperties server dan tidak dimuat kembali. Diagnostik digunakan pemilik untuk memeriksa identitas saat penyiapan atau jika ada masalah. Petugas yang sudah didaftarkan cukup memakai tautan aplikasi utama.</p></section>
-<section class="card" id="appModeCard"><h2>Login Aplikasi Utama</h2><p id="appModeStatus" class="notice"></p><p class="muted">Aktifkan pada salinan setelah seluruh file paket tahap 4 terpasang dan uji identitas Admin/Petugas berhasil. Aplikasi akan meminta login Google dan memeriksa penugasan pada setiap permintaan. Pengaturan ini hanya dapat diubah pemilik dari menu spreadsheet.</p><button id="toggleAppMode" type="button">Aktifkan Login Aplikasi</button></section><section class="card"><h2>Riwayat Perubahan Akses</h2><p class="muted small">50 baris audit terbaru. Riwayat lengkap berada pada spreadsheet akses.</p><div class="scroll"><table><thead><tr><th>Aksi / target</th><th>Pelaku</th><th>Waktu Jakarta</th><th>Status</th></tr></thead><tbody id="history"></tbody></table></div></section></section></main>
+<section class="card" id="appModeCard"><h2>Login Aplikasi Utama</h2><p id="appModeStatus" class="notice"></p><p class="muted">Aktifkan pada salinan setelah seluruh file paket tahap 4 terpasang dan uji identitas Admin/Petugas berhasil. Aplikasi akan meminta login Google dan memeriksa penugasan pada setiap permintaan. Pengaturan ini hanya dapat diubah pemilik dari menu spreadsheet.</p><button id="toggleAppMode" type="button">Aktifkan Login Aplikasi</button></section><section class="card"><h2>Riwayat Perubahan Akses</h2><div class="scroll"><table><thead><tr><th>Aksi / target</th><th>Pelaku</th><th>Waktu Jakarta</th><th>Status</th></tr></thead><tbody id="history"></tbody></table></div><div class="pager" id="historyPager" hidden><span id="historyPageInfo" role="status"></span><div class="actions"><button id="historyPrev" type="button">Kembali</button><button id="historyNext" type="button">Berikutnya</button></div></div></section></section></main>
 <script>
 (function(){'use strict';const $=id=>document.getElementById(id);let data=null,busy=false,editing=null,payload=null,assignPayload=null,userPage=0;
 const role=r=>({admin_pelatihan:'Admin Pelatihan',petugas_kelas:'Petugas Kelas Pelatihan',pengajar:'Pengajar'}[r]||r);
@@ -724,12 +729,18 @@ function el(tag,text,klass){const e=document.createElement(tag);if(text!=null)e.
 function cell(text,sub){const c=el('td',text);if(sub)c.append(el('span',sub,'sub'));return c;}
 function message(text,error){$('message').textContent=text;$('message').className=error?'notice error':'';}
 function options(select,label,rows){select.replaceChildren();const first=el('option',label);first.value='';select.append(first);rows.forEach(r=>{const o=el('option',r.label);o.value=r.id;select.append(o);});}
-function disabled(){(document.getElementById('accessWorkspace')||document).querySelectorAll('input,select,button').forEach(e=>e.disabled=busy);$('copyAppEntry').disabled=busy||!data||!data.aplikasi||!data.aplikasi.aktif||!data.login||!data.login.callback;if(data&&data.konfigurasi)$('accessSheet').readOnly=true;if(data&&data.konfigurasi&&data.konfigurasi.status==='SIAP')$('setupCard').hidden=true;$('sendApplicationEmails').disabled=busy||!data?.emailPermohonan?.menunggu;$('prevUsers').disabled=busy||userPage===0;const n=filteredUsers().length;$('nextUsers').disabled=busy||(userPage+1)*20>=n;}
+function disabled(){(document.getElementById('accessWorkspace')||document).querySelectorAll('input,select,button').forEach(e=>e.disabled=busy);$('copyAppEntry').disabled=busy||!data||!data.aplikasi||!data.aplikasi.aktif||!data.login||!data.login.callback;if(data&&data.konfigurasi)$('accessSheet').readOnly=true;if(data&&data.konfigurasi&&data.konfigurasi.status==='SIAP')$('setupCard').hidden=true;$('sendApplicationEmails').disabled=busy||!data?.emailPermohonan?.menunggu;$('prevUsers').disabled=busy||userPage===0;const n=filteredUsers().length;$('nextUsers').disabled=busy||(userPage+1)*20>=n;
+pagerControls('assignment',assignmentPage,data?.penugasan?.length||0,false);
+pagerControls('history',historyPage,historyTotal,historyBusy);
+pagerControls('operations',operationsPage,operationsTotal,operationsBusy);
+$('operationsLoad').disabled=busy||operationsBusy;
+$('operationsView').disabled=$('operationsSource').disabled=$('operationsSearch').disabled=busy||operationsBusy;
+}
 function filteredUsers(){const q=$('userSearch').value.trim().toLowerCase();return (data&&data.pengguna||[]).filter(u=>(u.nama+' '+u.email).toLowerCase().includes(q));}
-function renderUsers(){const list=filteredUsers();userPage=Math.min(userPage,Math.max(0,Math.ceil(list.length/20)-1));$('users').replaceChildren();list.slice(userPage*20,userPage*20+20).forEach(u=>{const tr=el('tr'),name=cell(u.nama);name.append(el('div',u.email));const action=el('td'),b=el('button','Edit');b.type='button';b.addEventListener('click',()=>{if(busy)return;editing=u;payload=null;$('userTitle').textContent='Edit Akun Panitia';$('userName').value=u.nama;$('userEmail').value=u.email;$('userRole').value=u.peran;$('userStatus').value=u.status;$('userForm').scrollIntoView({block:'start'});$('userName').focus();});action.append(b);
+function renderUsers(){const list=filteredUsers();userPage=Math.min(userPage,Math.max(0,Math.ceil(list.length/20)-1));$('users').replaceChildren();list.slice(userPage*20,userPage*20+20).forEach(u=>{const tr=el('tr'),name=cell(u.nama);name.append(el('div',u.email));const action=el('td'),buttons=el('div',null,'table-actions'),b=el('button','Edit');action.append(buttons);b.type='button';b.addEventListener('click',()=>{if(busy)return;editing=u;payload=null;$('userTitle').textContent='Edit Akun Panitia';$('userName').value=u.nama;$('userEmail').value=u.email;$('userRole').value=u.peran;$('userStatus').value=u.status;$('userForm').scrollIntoView({block:'start'});$('userName').focus();});buttons.append(b);
 if(data.fondasi?.siap){
   const roles=el('button','Peran tambahan');roles.type='button';
-  roles.addEventListener('click',()=>openExtraRoles(u));action.append(roles);
+  roles.addEventListener('click',()=>openExtraRoles(u));buttons.append(roles);
 }
 if(data.fondasi?.siap&&data.pengguna.find(a=>a.id===data.fondasi.utama)?.email===data.pemilik){
   const subject=el('button','Google Subject ID');subject.type='button';
@@ -741,7 +752,7 @@ if(data.fondasi?.siap&&data.pengguna.find(a=>a.id===data.fondasi.utama)?.email==
       $('googleSubjectDialog').showModal();input.focus();
     }catch(e){message(e.message,true);}finally{subject.disabled=false;}
   });
-  action.append(subject);
+  buttons.append(subject);
 }
 const extras=(u.peran_tersedia||[]).filter(p=>p!==u.peran).map(role).join(', ');
 tr.append(name,cell(role(u.peran),extras),cell(u.status),cell(u.google_terhubung?'Terhubung':'Belum diuji'),action);$('users').append(tr);});if(!list.length){const tr=el('tr'),c=cell('Tidak ada akun yang cocok.');c.colSpan=5;tr.append(c);$('users').append(tr);}$('pageInfo').textContent=list.length+' akun · halaman '+(userPage+1);disabled();}
@@ -775,7 +786,58 @@ $('closeExtraRoles').addEventListener('click',()=>$('extraRolesCard').hidden=tru
 function resetUser(){if(busy)return;editing=null;payload=null;$('userForm').reset();$('userTitle').textContent='Tambah Akun Panitia';}
 function programs(){const m=new Map();(data.jenjang||[]).forEach(j=>m.set(j.program,j.nama_program));return [...m].map(([id,label])=>({id,label}));}
 function levels(){options($('assignmentJenjang'),'Pilih Jenjang',(data.jenjang||[]).filter(j=>j.program===$('assignmentProgram').value).map(j=>({id:j.id,label:j.nama})));assignPayload=null;}
-function renderDirectory(){const users=new Map(data.pengguna.map(u=>[u.id,u])),js=new Map(data.jenjang.map(j=>[j.id,j]));$('userCount').textContent=data.pengguna.length+' akun';$('activeCount').textContent=data.pengguna.filter(u=>u.status==='aktif').length+' akun aktif';$('assignmentCount').textContent=data.penugasan.filter(p=>p.status==='aktif'&&p.relasi_valid).length+' penugasan aktif valid';$('warning').textContent=data.peringatan||'';$('pending').hidden=!data.tertunda.length;$('pendingText').textContent=data.tertunda.map(t=>t.id+' · '+t.status).join('; ');options($('assignmentUser'),'Pilih petugas',data.pengguna.filter(u=>u.peran_tersedia.includes('petugas_kelas')&&u.status==='aktif').map(u=>({id:u.id,label:u.nama+' · '+u.email})));options($('assignmentProgram'),'Pilih program',programs());levels();$('assignments').replaceChildren();data.penugasan.forEach(p=>{const u=users.get(p.pengguna),j=js.get(p.jenjang),tr=el('tr'),action=el('td'),b=el('button',p.status==='aktif'?'Nonaktifkan':'Aktifkan');b.type='button';b.addEventListener('click',()=>saveAssignment({pengguna:p.pengguna,program:p.program,jenjang:p.jenjang,status:p.status==='aktif'?'nonaktif':'aktif',versi:p.versi,id_permintaan:crypto.randomUUID()}));action.append(b);tr.append(cell(u?u.nama:p.pengguna),cell(j?j.nama_program+' · '+j.nama:p.program+' · '+p.jenjang+' (referensi tidak tersedia)'),cell(p.status),action);$('assignments').append(tr);});$('history').replaceChildren();data.riwayat.forEach(h=>{const tr=el('tr');tr.append(cell(h.aksi+' · '+h.target),cell(h.oleh),cell(new Date(h.waktu).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})),cell(h.status));$('history').append(tr);});renderUsers();}
+function renderDirectory(){$('userCount').textContent=data.pengguna.length+' akun';$('activeCount').textContent=data.pengguna.filter(u=>u.status==='aktif').length+' akun aktif';$('assignmentCount').textContent=data.penugasan.filter(p=>p.status==='aktif'&&p.relasi_valid).length+' penugasan aktif valid';$('warning').textContent=data.peringatan||'';$('pending').hidden=!data.tertunda.length;$('pendingText').textContent=data.tertunda.map(t=>t.id+' · '+t.status).join('; ');options($('assignmentUser'),'Pilih petugas',data.pengguna.filter(u=>u.peran_tersedia.includes('petugas_kelas')&&u.status==='aktif').map(u=>({id:u.id,label:u.nama+' · '+u.email})));options($('assignmentProgram'),'Pilih program',programs());levels();renderAssignments();historyPage=0;renderHistory({halaman:0,total:data.riwayatTotal,baris:data.riwayat});renderUsers();}
+const pageSize=10;
+let assignmentPage=0,historyPage=0,historyTotal=0,historyBusy=false;
+function pagerControls(key,page,total,loading){
+  const pages=Math.ceil(total/pageSize);
+  $(key+'Pager').hidden=pages<=1;
+  $(key+'PageInfo').textContent='Halaman '+(page+1)+' dari '+pages;
+  $(key+'Prev').disabled=busy||loading||page===0;
+  $(key+'Next').disabled=busy||loading||page+1>=pages;
+}
+function renderAssignments(){
+  const rows=data.penugasan,body=$('assignments');
+  const users=new Map(data.pengguna.map(u=>[u.id,u])),levels=new Map(data.jenjang.map(j=>[j.id,j]));
+  assignmentPage=Math.max(0,Math.min(assignmentPage,Math.ceil(rows.length/pageSize)-1));
+  body.replaceChildren();
+  for(const p of rows.slice(assignmentPage*pageSize,(assignmentPage+1)*pageSize)){
+    const u=users.get(p.pengguna),j=levels.get(p.jenjang),tr=el('tr'),action=el('td');
+    const button=el('button',p.status==='aktif'?'Nonaktifkan':'Aktifkan');
+    button.type='button';
+    button.addEventListener('click',()=>saveAssignment({pengguna:p.pengguna,program:p.program,jenjang:p.jenjang,
+      status:p.status==='aktif'?'nonaktif':'aktif',versi:p.versi,id_permintaan:crypto.randomUUID()}));
+    action.append(button);
+    tr.append(cell(u?u.nama:p.pengguna),cell(j?j.nama_program+' · '+j.nama:p.program+' · '+p.jenjang+' (referensi tidak tersedia)'),cell(p.status),action);
+    body.append(tr);
+  }
+  pagerControls('assignment',assignmentPage,rows.length,false);
+}
+function renderHistory(result){
+  const body=$('history');body.replaceChildren();
+  historyPage=result.halaman;historyTotal=result.total;
+  for(const h of result.baris){
+    const tr=el('tr');
+    tr.append(cell(h.aksi+' · '+h.target),cell(h.oleh),cell(new Date(h.waktu).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})),cell(h.status));
+    body.append(tr);
+  }
+  pagerControls('history',historyPage,historyTotal,historyBusy);
+}
+async function loadHistory(page){
+  if(busy||historyBusy)return;
+  const current=data;
+  historyBusy=true;disabled();
+  try{
+    const result=await rpc('lihatRiwayatPerubahanAkses',page);
+    if(data===current)renderHistory(result);
+  }
+  catch(e){message(e.message||'Riwayat belum dapat dimuat.',true);}
+  finally{historyBusy=false;disabled();}
+}
+$('assignmentPrev').addEventListener('click',()=>{assignmentPage--;renderAssignments();});
+$('assignmentNext').addEventListener('click',()=>{assignmentPage++;renderAssignments();});
+$('historyPrev').addEventListener('click',()=>loadHistory(historyPage-1));
+$('historyNext').addEventListener('click',()=>loadHistory(historyPage+1));
 async function load(){if(busy)return;busy=true;disabled();$('app').hidden=true;message('Memeriksa konfigurasi dan direktori akses…');try{$('extraRolesCard').hidden=true;data=await rpc('muatManajemenAksesPanitia');if(!data||!data.sukses)throw Error('Direktori belum tersedia.');$('setupCard').hidden=Boolean(data.konfigurasi&&data.konfigurasi.status==='SIAP');$('accessSheet').value=data.konfigurasi?data.konfigurasi.id:'';$('directory').hidden=!data.konfigurasi||data.konfigurasi.status!=='SIAP';if(!$('directory').hidden){$('bookLink').href=data.konfigurasi.url;$('appModeStatus').textContent=data.aplikasi&&data.aplikasi.aktif?'Login aplikasi aktif. Akses mengikuti peran dan penugasan.':'Login aplikasi belum aktif. Aplikasi operasional masih khusus pemilik.';$('toggleAppMode').textContent=data.aplikasi&&data.aplikasi.aktif?'Nonaktifkan Login Aplikasi':'Aktifkan Login Aplikasi';$('clientId').value=data.login.client_id;$('clientSecret').value='';$('appEntryUrl').value=data.login.callback||'';$('appEntryLink').hidden=!data.aplikasi.aktif||!data.login.callback;if(data.login.callback)$('appEntryLink').href=data.login.callback;$('appEntryMessage').textContent=data.aplikasi.aktif?'Petugas cukup membuka tautan ini dan memilih Masuk dengan Google.':'Tautan untuk petugas tersedia setelah Login Aplikasi diaktifkan oleh pemilik.';$('callbackUrl').value=data.login.callback||'';$('callback').textContent=data.login.callback||'URL /exec belum tersedia. Buat deployment web app salinan untuk uji login.';$('loginLink').hidden=!data.login.siap||!data.login.callback;if(data.login.callback)$('loginLink').href=data.login.callback+'?page=uji-login';renderDirectory();renderFoundation();renderPermohonan();}$('app').hidden=false;message(data.konfigurasi?(data.aplikasi&&data.aplikasi.aktif?'Direktori akses dimuat. Login aplikasi aktif; akses mengikuti peran dan penugasan Jenjang.':'Direktori akses dimuat. Akses petugas pada aplikasi utama masih belum diaktifkan.'):'Siapkan file spreadsheet akses terpisah untuk mulai mendata panitia.');return true;}catch(e){message(e.message||'Direktori gagal dimuat.',true);return false;}finally{busy=false;disabled();}}
 async function run(name,arg,onSuccess){if(busy)return;busy=true;disabled();message('Memproses perubahan…');try{const r=await rpc(name,arg);busy=false;if(onSuccess)onSuccess();const loaded=await load();if(loaded)message(r.pesan);}catch(e){message(e.message||'Perubahan belum terkonfirmasi. Muat ulang atau periksa transaksi akses.',true);}finally{busy=false;disabled();}}
 function renderPermohonan(){
@@ -836,7 +898,7 @@ $('applicationReviewStatus').addEventListener('change',renderPermohonan);
 $('sendApplicationEmails').addEventListener('click',()=>{
   if(confirm('Kirim hingga 20 pemberitahuan dari antrean?'))run('kirimNotifikasiPermohonanAksesPanitia');
 });
-let operationsPage=0,operationsBusy=false;
+let operationsPage=0,operationsTotal=0,operationsBusy=false,operationsQuery=null;
 const auditSources=['Riwayat_Akses','Riwayat_Validasi','Pengajar_Sesi','Riwayat_Permohonan','Audit_Aplikasi'];
 const operationsConfig={
   audit:{rpc:'lihatAuditLogT6',sources:auditSources},
@@ -847,20 +909,22 @@ function resetOperations(){
   const cfg=operationsConfig[$('operationsView').value];
   options($('operationsSource'),'Semua',cfg.sources.map(id=>({id,label:id.replace(/_/g,' ')})));
   $('operationsRows').replaceChildren();$('operationsStatus').textContent='';
-  $('operationsPrev').disabled=$('operationsNext').disabled=true;
+  operationsPage=operationsTotal=0;operationsQuery=null;
+  pagerControls('operations',0,0,operationsBusy);
 }
-async function loadOperations(page){
-  if(operationsBusy)return;
+async function loadOperations(page,fresh=false){
+  if(busy||operationsBusy)return;
   const view=$('operationsView').value,source=$('operationsSource').value;
   const cfg=operationsConfig[view],status=$('operationsStatus'),body=$('operationsRows');
-  operationsBusy=true;
+  const query=fresh||!operationsQuery?{sumber:source,cari:$('operationsSearch').value}:operationsQuery;
+  operationsBusy=true;disabled();
   status.textContent='Memuat catatan…';
   $('operationsLoad').disabled=$('operationsPrev').disabled=$('operationsNext').disabled=true;
   try{
-    const data=await rpc(cfg.rpc,{sumber:source,cari:$('operationsSearch').value,halaman:page});
+    const data=await rpc(cfg.rpc,{...query,halaman:page});
     if(view!==$('operationsView').value||source!==$('operationsSource').value)return;
-    operationsPage=data.halaman;body.replaceChildren();
-    status.textContent=data.total?data.total+' catatan · halaman '+(operationsPage+1):'Tidak ada catatan.';
+    operationsPage=data.halaman;operationsTotal=data.total;operationsQuery=query;body.replaceChildren();
+    status.textContent=data.total?data.total+' catatan':'Tidak ada catatan.';
     for(const entry of data.baris){
       const row=el('tr'),state=cell(entry.status);
       if(entry.boleh_ulang){
@@ -871,22 +935,22 @@ async function loadOperations(page){
           try{await rpc('kirimUlangEmailT6',{id:entry.target,konfirmasi:true});await loadOperations(operationsPage);}
           catch(e){status.textContent=e.message;}finally{retry.disabled=false;}
         });
-        state.append(retry);
+        const actions=el('div',null,'table-actions');actions.append(retry);state.append(actions);
       }
       const date=entry.waktu?new Date(entry.waktu).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'';
       row.append(cell(date),cell(entry.sumber),cell(entry.aksi,entry.ringkasan),cell(entry.target),cell(entry.oleh),state);body.append(row);
     }
-    $('operationsPrev').disabled=operationsPage===0;
-    $('operationsNext').disabled=(operationsPage+1)*30>=data.total;
-  }catch(e){body.replaceChildren();status.textContent=e.message||'Catatan belum dapat dimuat.';}
-  finally{operationsBusy=false;$('operationsLoad').disabled=false;}
+
+  }catch(e){status.textContent=e.message||'Catatan belum dapat dimuat.';}
+  finally{operationsBusy=false;disabled();}
 }
 $('operationsView').addEventListener('change',resetOperations);
 $('operationsSource').addEventListener('change',()=>{
   $('operationsRows').replaceChildren();$('operationsStatus').textContent='';
-  $('operationsPrev').disabled=$('operationsNext').disabled=true;
+  operationsPage=operationsTotal=0;operationsQuery=null;
+  pagerControls('operations',0,0,operationsBusy);
 });
-$('operationsLoad').addEventListener('click',()=>loadOperations(0));
+$('operationsLoad').addEventListener('click',()=>loadOperations(0,true));
 $('operationsPrev').addEventListener('click',()=>loadOperations(operationsPage-1));
 $('operationsNext').addEventListener('click',()=>loadOperations(operationsPage+1));
 $('googleSubjectDialog').addEventListener('close',()=>$('googleSubjectValue').value='');
@@ -1079,6 +1143,21 @@ function kirimNotifikasiPermohonanAksesPanitia(){
   return prosesEmailT6_(wajibPemilikAsliAkses_());
 }
 
+function halamanDaftarAkses_(rows,page){
+  const size=10,total=rows.length;
+  const halaman=Math.min(Math.max(0,Math.ceil(total/size)-1),Math.max(0,Math.floor(Number(page)||0)));
+  return {halaman,total,baris:rows.slice(halaman*size,(halaman+1)*size)};
+}
+function halamanRiwayatPerubahanAkses_(records,page){
+  const result=halamanDaftarAkses_(records.slice().reverse(),page);
+  result.baris=result.baris.map(({data:d})=>({aksi:d.aksi,target:d.id_target,oleh:d.oleh,
+    waktu:d.waktu instanceof Date?d.waktu.toISOString():String(d.waktu),status:d.status_transaksi}));
+  return result;
+}
+function lihatRiwayatPerubahanAkses(page){
+  pemilikAkses_();
+  return halamanRiwayatPerubahanAkses_(tabelAkses_(bukuAkses_(),'Riwayat_Akses').records,page);
+}
 function muatManajemenAksesPanitia(){
   const actor=pemilikAkses_(),cfg=konfigurasiAkses_(),oauth=konfigurasiGoogleAkses_();
   const base={sukses:true,pemilik:actor,konfigurasi:cfg?{id:cfg.id,status:cfg.status,url:'https://docs.google.com/spreadsheets/d/'+cfg.id+'/edit'}:null,aplikasi:{aktif:aplikasiPanitiaAktif_()},login:{siap:Boolean(oauth),client_id:oauth?oauth.client_id:'',callback:callbackGoogleAkses_(),catatan:'Uji identitas saja. Pembatasan petugas pada aplikasi utama belum diaktifkan.'}};
@@ -1097,7 +1176,7 @@ function muatManajemenAksesPanitia(){
       utama:dir.fondasi?.utama.id_pengguna||'',bolehAlih:Boolean(dir.fondasi&&konteksSesiPanitia_?.id===dir.fondasi.utama.id_pengguna)},pengguna:dir.pengguna.records.map(r=>{const d=r.data;return {id:d.id_pengguna,nama:d.nama,email:d.email_google,peran:d.peran,peran_tersedia:peranEfektifAkses_(dir,d),versi_peran:versiPeranPengguna_(dir,d),status:d.status,google_terhubung:Boolean(d.google_sub),versi:hashAkses_(JSON.stringify(d))};}),
       penugasan:dir.penugasan.records.map(r=>{const d=r.data;return {id:d.id_penugasan,pengguna:d.id_pengguna,program:d.id_program,jenjang:d.id_jenjang,status:d.status,relasi_valid:valid.has(d.id_jenjang+'|'+d.id_program),versi:hashAkses_(JSON.stringify(d))};}),jenjang:levels,peringatan:warning,
       tertunda:Array.from(groups.values()).filter(r=>teksAkses_(r.status_transaksi).toUpperCase()!=='SELESAI').map(r=>({id:r.id_permintaan,jenis:r.jenis_data,target:r.id_target,status:r.status_transaksi})),
-      riwayat:dir.history.records.slice(-50).reverse().map(r=>{const d=r.data;return {aksi:d.aksi,target:d.id_target,oleh:d.oleh,waktu:d.waktu instanceof Date?d.waktu.toISOString():String(d.waktu),status:d.status_transaksi};})});
+      riwayatTotal:dir.history.records.length,riwayat:halamanRiwayatPerubahanAkses_(dir.history.records,0).baris});
   }finally{lock.releaseLock();}
 }
 function simpanPenggunaPanitia(d){
@@ -1360,7 +1439,7 @@ function fungsiAplikasiPanitia_(){return {
  muatBobotNilaiAkhirIndex,simpanBobotNilaiAkhirIndex,hitungJPSesiIndex,simpanValidasiPerilakuIndex,simpanAturanPerilakuProgramIndex,muatKelolaProgramIndex,tambahProgramIndex,tambahSesiIndex:tambahSesiPengajar_,tambahJenjangProgramIndex,
  pulihkanPembuatanSesiIndex,pratinjauImporPesertaIndex,cariPesertaLamaIndex,imporPesertaProgramIndex,pulihkanImporPesertaIndex,periksaDataIndex,muatEditDataIndex,simpanEditDataIndex,pulihkanEditDataIndex,tambahIndikatorIndex,muatRingkasanPesertaIndex,
  pratinjauHapusDataIndex,hapusDataIndex,muatPenghapusanTertundaIndex,lanjutkanPenghapusanIndex,muatMasterPesertaHapusIndex,muatPratinjauLaporanProgram,buatPDFLaporanProgram,otorisasiLaporanProgram,
- lihatAuditLogT6,lihatLogKesalahanT6,lihatGoogleSubjectIdT6,lihatAntrianEmailT6,kirimUlangEmailT6,eksporPesertaT6,catatEksporStatistikT6,
+ lihatRiwayatPerubahanAkses,lihatAuditLogT6,lihatLogKesalahanT6,lihatGoogleSubjectIdT6,lihatAntrianEmailT6,kirimUlangEmailT6,eksporPesertaT6,catatEksporStatistikT6,
  ubahStatusOperasionalT5,muatKoreksiPesertaT5,ajukanKoreksiPesertaT5,daftarKoreksiPesertaT5,putuskanKoreksiPesertaT5,
  gantiPeranAktif,aturPeranTambahanPanitia,muatManajemenAksesPanitia,tanganiPermohonanAksesPanitia,simpanPenggunaPanitia,simpanPenugasanPanitia,pulihkanTransaksiAksesPanitia,alihkanAdminUtamaPanitia,
  muatEvaluasiPanitiaSesi:muatEvaluasiPanitiaSesi_,simpanEvaluasiPanitiaSesi:simpanEvaluasiPanitiaSesi_,muatEvaluasiPengajarSesi:muatEvaluasiPengajarSesi_,simpanEvaluasiPengajarSesi:simpanEvaluasiPengajarSesi_,muatStatusRekapPenilaian:muatStatusRekapPenilaian_,perbaruiRekapPenilaian:perbaruiRekapPenilaian_,muatKelolaPengajar:muatKelolaPengajar_,tetapkanPengajarSesi:tetapkanPengajarSesi_,muatEvaluasiPesertaSesi:muatEvaluasiPesertaSesi_,simpanEvaluasiPesertaSesi:simpanEvaluasiPesertaSesi_,
