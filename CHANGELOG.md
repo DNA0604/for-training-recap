@@ -1,5 +1,8 @@
 # Changelog
 
+## 30 November 2026 — Tampilan login dengan foto gedung terbaru
+- Gunakan foto gedung sebagai latar penuh dengan gradasi navy dan kredit kolaborasi di bagian bawah.
+
 ## 30 November 2026 — T8 pemuatan Manajemen Akses
 - Muat panel permohonan setelah direktori.
 - Baca satu jurnal saat Audit difilter menurut sumber dan tambahkan pengukuran per sumber.
