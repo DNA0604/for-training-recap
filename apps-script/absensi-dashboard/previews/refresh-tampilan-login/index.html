@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pratinjau Desain Login · Monitoring Pelatihan Pegawai</title>
+<style>
+:root{color:#192e50;background:#e8edf5;font:16px "Avenir Next",Avenir,"Segoe UI",Arial,sans-serif;--navy:#192e50;--muted:#51647e;--line:#d9e3f0;--photo:url("../konsep-login-awal/gedung-komdigi-baru.png")}
+*{box-sizing:border-box}
+body{margin:0}
+button,a{font:inherit}
+button{cursor:pointer}
+a{color:#214670;text-underline-offset:.2em}
+:focus-visible{outline:3px solid #aa5606;outline-offset:4px}
+.preview-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:12px 18px;background:white;border-bottom:1px solid var(--line)}
+.preview-nav strong{font-size:14px;margin-right:12px}
+.preview-nav button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;color:var(--navy);background:white;font-weight:600}
+.preview-nav [aria-pressed="true"]{background:var(--navy);color:white;border-color:var(--navy)}
+.stage{min-height:max(700px,calc(100svh - 70px));display:grid}
+.brand{display:flex;gap:14px;align-items:center;font-size:15px;font-weight:700;line-height:1.45}
+.brand img{width:58px;height:58px;object-fit:contain;padding:8px;background:white;border-radius:13px;flex:none}
+.brand small{display:block;font-size:12px;font-weight:500;opacity:.86}
+.auth{width:min(100%,390px);margin-inline:auto}
+.auth h2{font-size:clamp(30px,4vw,44px);letter-spacing:-.04em;margin:0 0 12px}
+.auth p{line-height:1.6;font-size:15px;color:var(--muted);margin:0}
+.google{display:flex;justify-content:center;align-items:center;gap:12px;width:100%;min-height:54px;border:0;border-radius:12px;background:#203960;color:#fff;font-weight:700;margin-top:26px;padding:10px 14px}
+.google:hover{background:#142949}
+.google svg{width:25px;height:25px;padding:4px;background:#fff;border-radius:5px}
+.auth-links{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:10px;font-size:13px;margin-top:6px;color:var(--muted)}
+.auth-links a{display:inline-flex;align-items:center;min-height:44px;font-weight:650}
+.auth-links span:last-child{text-align:center;min-width:0}
+.auth .session{border-top:1px solid var(--line);margin-top:18px;padding-top:17px;font-size:13px;text-align:center}
+.auth .result{font-size:13px;text-align:center;margin-top:12px}
+.hero-title{margin:0;font-size:clamp(36px,5.6vw,82px);line-height:1.04;letter-spacing:-.045em;text-wrap:balance}
+.split{grid-template-columns:1fr .88fr;background:#fff}
+.split .hero{min-height:700px;display:flex;flex-direction:column;justify-content:space-between;gap:80px;padding:48px 9% 72px;color:white;background:linear-gradient(180deg,rgba(20,42,72,.93) 4%,rgba(24,48,82,.58) 48%,rgba(12,26,47,.92) 100%),var(--photo) center 54%/cover}
+.split .hero-title{max-width:12ch}
+.split .portal{display:grid;place-items:center;padding:56px 42px}
+.focus{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;background:linear-gradient(150deg,#eaf0f8 10%,#f9fbfe 72%);padding:30px clamp(22px,6vw,85px)}
+.focus .brand img{border:1px solid var(--line)}
+.focus .photo{display:none}
+.focus .portal{display:grid;align-content:center;justify-items:center;padding:28px 0 70px}
+.focus .hero-title{font-size:clamp(26px,3.6vw,48px);text-align:center;max-width:20ch;margin-bottom:24px}
+.focus .auth{width:min(100%,460px);background:white;border:1px solid var(--line);border-radius:22px;padding:34px;box-shadow:0 20px 60px #20396012}
+.focus .auth h2{font-size:30px}
+.banner{background:#f5f8fc;grid-template-rows:auto 1fr}
+.banner .hero{min-height:345px;padding:32px clamp(22px,6vw,85px) 94px;display:grid;align-content:space-between;gap:60px;color:white;background:linear-gradient(90deg,rgba(16,35,61,.96),rgba(18,39,68,.79) 47%,rgba(19,43,74,.39)),var(--photo) center 48%/cover}
+.banner .hero-title{font-size:clamp(32px,5.2vw,68px);max-width:17ch}
+.banner .portal{padding:0 22px 44px}
+.banner .auth{position:relative;margin-top:-55px;width:min(100%,500px);padding:32px 40px;border:1px solid var(--line);border-radius:18px;background:white;box-shadow:0 14px 50px #223b601c}
+.banner .auth h2{font-size:35px}
+@media(max-width:700px){
+.stage{min-height:calc(100svh - 120px)}
+.brand{font-size:13px}.brand img{width:48px;height:48px}.brand small{font-size:11px}
+.split{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+.split .hero{min-height:240px;padding:22px 24px 28px;gap:36px}
+.split .portal{padding:34px 24px 44px}
+.focus .portal{padding:35px 0 45px}.focus .auth{padding:24px}
+.banner .hero{min-height:260px;padding-bottom:70px;gap:34px}.banner .auth{padding:25px;margin-top:-37px}
+}
+</style>
+</head>
+<body>
+<nav class="preview-nav" aria-label="Pilihan desain">
+  <strong>Pratinjau login</strong>
+  <button type="button" data-view="split" aria-pressed="true">Dua Panel</button>
+  <button type="button" data-view="focus" aria-pressed="false">Kartu Terpusat</button>
+  <button type="button" data-view="banner" aria-pressed="false">Banner Gedung</button>
+</nav>
+<main id="stage" class="stage split"></main>
+<template id="brand">
+  <div class="brand"><img src="../konsep-login-awal/logo-komdigi.png" alt="Logo Komdigi"><div>Pusat Pengembangan Aparatur Komdigi<small>Kementerian Komunikasi dan Digital Republik Indonesia</small></div></div>
+</template>
+<template id="hero-title"><h1 class="hero-title">Monitoring Pelatihan Pegawai</h1></template>
+<template id="auth">
+  <section class="auth" aria-labelledby="auth-title">
+    <h2 id="auth-title">Selamat datang.</h2>
+    <p>Masuk dengan akun Google yang terdaftar untuk melanjutkan.</p>
+    <button class="google" type="button"><svg aria-hidden="true" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.17 7.09-10.32 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.87 23.87 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Masuk dengan Google</button>
+    <div class="auth-links"><a href="#verifikasi">Verifikasi Akun</a><span aria-hidden="true">|</span><span>Belum ada akses? <a href="#pengajuan">Ajukan Akses Login</a></span></div>
+    <p class="session">Sesi berlaku hingga 4 jam sejak login.</p>
+    <p class="result" role="status" hidden></p>
+  </section>
+</template>
+<script>
+const stage=document.getElementById('stage');
+const copy=id=>document.getElementById(id).content.cloneNode(true);
+const choices=[...document.querySelectorAll('[data-view]')];
+function render(design){
+  stage.className='stage '+design;
+  const hero=document.createElement('div'),portal=document.createElement('div');
+  hero.className='hero';portal.className='portal';
+  hero.append(copy('brand'));
+  if(design==='focus')portal.append(copy('hero-title'));else hero.append(copy('hero-title'));
+  portal.append(copy('auth'));
+  stage.replaceChildren(hero,portal);
+  const status=stage.querySelector('.result');
+  const feedback=message=>{status.textContent=message;status.hidden=false;};
+  stage.querySelector('.google').addEventListener('click',()=>feedback('Pada aplikasi, tombol ini membuka halaman masuk Google.'));
+  stage.querySelectorAll('.auth-links a').forEach(link=>link.addEventListener('click',event=>{
+    event.preventDefault();
+    feedback(link.hash==='#verifikasi'?'Pada aplikasi, tautan ini membuka verifikasi akun Google.':'Pada aplikasi, tautan ini membuka halaman permohonan akses.');
+  }));
+  choices.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===design)));
+}
+choices.forEach(b=>b.addEventListener('click',()=>render(b.dataset.view)));
+const selected=new URLSearchParams(location.search).get('desain');
+render(choices.some(b=>b.dataset.view===selected)?selected:'split');
+</script>
+</body>
+</html>
