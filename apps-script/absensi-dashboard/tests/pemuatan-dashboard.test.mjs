@@ -58,3 +58,22 @@ test('pending access transaction stops the whole group; nested gateways cannot r
  assert.equal(h.t.c.konteksSesiPanitia_,null);assert.equal(h.t.c.bacaanPermintaanAkses_,null);
  h.t.c.muatRekapJPProgramIndex=()=>batch(h,h.admin,history);const r=batch(h,h.staff,recap);assert.match(r.hasil[0].pesan,/bertingkat/);h.t.c.muatRekapJPProgramIndex=original;assert.equal(batch(h,h.staff,recap).hasil[0].sukses,true);
 });
+
+test('compact recap keeps summary and CSV fields while detail is fetched for one scoped participant',()=>{
+ const h=pengajarHarness(),id='PRG001';
+ const full=h.call(h.staff,'muatRekapJPProgramIndex',id);
+ const [result]=batch(h,h.staff,[{nama:'muatRekapJPProgramIndex',args:[id,'ringkas']}]).hasil;
+ assert.equal(result.sukses,true);
+ assert.equal(result.data.peserta.length,full.peserta.length);
+ assert.ok(JSON.stringify(result.data).length<JSON.stringify(full).length);
+ for(const p of full.peserta){
+   const row=result.data.peserta.find(r=>r.id_keikutsertaan===p.id_keikutsertaan);
+   assert.equal(row.rincian,undefined);
+   assert.equal(row.jp_diperoleh,p.jp_diperoleh);
+   assert.deepEqual(row.statistik_csv,p.statistik_csv);
+   assert.equal(row.nilai_akhir?.nilai,p.nilai_akhir?.nilai);
+   assert.deepEqual(h.call(h.staff,'muatRincianRekapPesertaIndex',id,p.id_keikutsertaan).peserta,p);
+ }
+ assert.throws(()=>h.call(h.staff,'muatRincianRekapPesertaIndex',id,'KST003'),/AKSES_DITOLAK/);
+ assert.throws(()=>batch(h,h.staff,[{nama:'muatRekapJPProgramIndex',args:[id,'lain']}]),/Kelompok pembacaan/);
+});

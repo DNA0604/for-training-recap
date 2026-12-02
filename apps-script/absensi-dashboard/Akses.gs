@@ -66,7 +66,7 @@ function salinTabelBacaan_(value){if(value instanceof Date)return new Date(value
 function tabelBacaanPermintaan_(key,read){
  const memo=bacaanPermintaanAkses_;if(!memo)return read();if(!memo.tables)memo.tables=new Map();if(!memo.tables.has(key))memo.tables.set(key,read());return salinTabelBacaan_(memo.tables.get(key));
 }
-function pembacaanRinganAkses_(name){return ['muatBerandaIndex','muatAwalIndex','muatKehadiranIndex','muatRekapJPProgramIndex','muatCatatanPerilakuIndex','muatNilaiPerilakuProgramIndex','muatDaftarIzinIndex','muatPesertaProgramIndex','muatProfilPesertaIndex','muatJenjangProgramIndex','muatKelolaProgramIndex','muatRingkasanPesertaIndex','muatKelolaPengajar','muatManajemenAksesPanitia','muatMasterPesertaHapusIndex','muatEvaluasiPanitiaSesi','muatEvaluasiPesertaSesi','muatEvaluasiPengajarSesi','muatDaftarVerifikasiSesiPanitia','muatVerifikasiSesiPanitia','muatPengajuanKoreksiPanitia'].includes(name);}
+function pembacaanRinganAkses_(name){return ['muatBerandaIndex','muatAwalIndex','muatKehadiranIndex','muatRekapJPProgramIndex','muatRincianRekapPesertaIndex','muatCatatanPerilakuIndex','muatNilaiPerilakuProgramIndex','muatDaftarIzinIndex','muatPesertaProgramIndex','muatProfilPesertaIndex','muatJenjangProgramIndex','muatKelolaProgramIndex','muatRingkasanPesertaIndex','muatKelolaPengajar','muatManajemenAksesPanitia','muatMasterPesertaHapusIndex','muatEvaluasiPanitiaSesi','muatEvaluasiPesertaSesi','muatEvaluasiPengajarSesi','muatDaftarVerifikasiSesiPanitia','muatVerifikasiSesiPanitia','muatPengajuanKoreksiPanitia'].includes(name);}
 function tabelAkses_(book,name){
   const keys=skemaDirektoriAkses_()[name]||skemaFondasiAkses_()[name],sheet=sheetBacaanPermintaan_(book,name);if(!keys||!sheet)throw Error('Tab akses '+name+' belum tersedia.');
   if(sheet.getLastRow()>10001||sheet.getLastColumn()>keys.length)throw Error('Ukuran/kolom tab '+name+' di luar struktur direktori akses.');
@@ -1470,7 +1470,7 @@ function wajibJenjangTargetAkses_(r){if(!dalamJenjangAkses_(r))throw Error('AKSE
 function wajibSesiTargetAkses_(id){return wajibJenjangTargetAkses_(barisTargetAkses_('Sesi','id_sesi',id));}
 function wajibHadirTargetAkses_(id){const h=barisTargetAkses_('Kehadiran','id_kehadiran',id),s=wajibSesiTargetAkses_(h.id_sesi),k=wajibJenjangTargetAkses_(barisTargetAkses_('Keikutsertaan','id_keikutsertaan',h.id_keikutsertaan));if(!sesuaiJenjang_(s,k))throw Error('Relasi target tidak sesuai.');return h;}
 function fungsiAplikasiPanitia_(){return {
- muatBerandaIndex,muatAwalIndex,muatKehadiranIndex,muatRekapJPProgramIndex,muatCatatanPerilakuIndex,muatNilaiPerilakuProgramIndex,muatDaftarIzinIndex,muatPesertaProgramIndex,muatProfilPesertaIndex,muatJenjangProgramIndex,
+ muatBerandaIndex,muatAwalIndex,muatKehadiranIndex,muatRekapJPProgramIndex,muatRincianRekapPesertaIndex,muatCatatanPerilakuIndex,muatNilaiPerilakuProgramIndex,muatDaftarIzinIndex,muatPesertaProgramIndex,muatProfilPesertaIndex,muatJenjangProgramIndex,
  terbitkanQRAbsensiDariGenerator,simpanCatatanPerilakuIndex,simpanIzinIndex,unggahBuktiIndex,simpanKoreksiIndex,simpanPresensiManualIndex,
  muatBobotNilaiAkhirIndex,simpanBobotNilaiAkhirIndex,hitungJPSesiIndex,simpanValidasiPerilakuIndex,simpanAturanPerilakuProgramIndex,muatKelolaProgramIndex,tambahProgramIndex,tambahSesiIndex:tambahSesiPengajar_,tambahJenjangProgramIndex,
  pulihkanPembuatanSesiIndex,pratinjauImporPesertaIndex,cariPesertaLamaIndex,imporPesertaProgramIndex,pulihkanImporPesertaIndex,periksaDataIndex,muatEditDataIndex,simpanEditDataIndex,pulihkanEditDataIndex,tambahIndikatorIndex,muatRingkasanPesertaIndex,
@@ -1486,13 +1486,13 @@ function periksaIzinFungsiPanitia_(name,args){
   if(!konteksSesiPanitia_||!['admin_pelatihan','petugas_kelas','pengajar'].includes(konteksSesiPanitia_.peran))throw Error('AKSES_DITOLAK: Peran tidak tersedia.');
   if(name==='gantiPeranAktif'||name==='catatEksporStatistikT6')return;
   if(pengajarDalamKonteksAkses_()){
-    const allowed=['muatAwalIndex','muatBerandaIndex','muatKehadiranIndex','muatDaftarIzinIndex','muatCatatanPerilakuIndex','muatRekapJPProgramIndex','muatNilaiPerilakuProgramIndex','muatPesertaProgramIndex','muatProfilPesertaIndex','muatJenjangProgramIndex','catatEksporStatistikT6','muatEvaluasiPesertaSesi','simpanEvaluasiPesertaSesi'];
+    const allowed=['muatAwalIndex','muatBerandaIndex','muatKehadiranIndex','muatDaftarIzinIndex','muatCatatanPerilakuIndex','muatRekapJPProgramIndex','muatRincianRekapPesertaIndex','muatNilaiPerilakuProgramIndex','muatPesertaProgramIndex','muatProfilPesertaIndex','muatJenjangProgramIndex','catatEksporStatistikT6','muatEvaluasiPesertaSesi','simpanEvaluasiPesertaSesi'];
     if(!allowed.includes(name))throw Error('AKSES_DITOLAK: Tindakan ini tidak tersedia bagi Pengajar.');
     if(name==='simpanEvaluasiPesertaSesi'){wajibSesiTargetAkses_((args[0]||{}).id_sesi);return;}
   }
   if(!terbatasDalamKonteksAkses_())return;
   const sessionMethods=['muatEvaluasiPanitiaSesi','muatEvaluasiPesertaSesi','muatVerifikasiSesiPanitia','muatKehadiranIndex','muatCatatanPerilakuIndex','muatDaftarIzinIndex','terbitkanQRAbsensiDariGenerator'];
-  const programMethods=['muatRekapJPProgramIndex','muatNilaiPerilakuProgramIndex','muatPesertaProgramIndex','muatJenjangProgramIndex'];
+  const programMethods=['muatRekapJPProgramIndex','muatRincianRekapPesertaIndex','muatNilaiPerilakuProgramIndex','muatPesertaProgramIndex','muatJenjangProgramIndex'];
   if(['muatAwalIndex','muatBerandaIndex','muatDaftarVerifikasiSesiPanitia','muatPengajuanKoreksiPanitia'].includes(name))return;
   if(sessionMethods.includes(name)){wajibSesiTargetAkses_(args[0]);return;}
   if(programMethods.includes(name)){
@@ -1553,7 +1553,7 @@ function bacaanDashboardPanitia_(){return {
 };}
 function panggilBacaanDashboardPanitia(d){
  d=d||{};const allowed=bacaanDashboardPanitia_(),calls=d.permintaan;
- if(!Array.isArray(calls)||!calls.length||calls.length>6||calls.some(p=>!p||!Object.prototype.hasOwnProperty.call(allowed,p.nama)||!Array.isArray(p.args)||p.args.length!==allowed[p.nama]||p.args.some(v=>typeof v!=='string'||!v.trim()||v.length>200)))throw Error('Kelompok pembacaan dashboard tidak valid.');
+ if(!Array.isArray(calls)||!calls.length||calls.length>6||calls.some(p=>!p||!Object.prototype.hasOwnProperty.call(allowed,p.nama)||!Array.isArray(p.args)||(p.args.length!==allowed[p.nama]&&!(p.nama==='muatRekapJPProgramIndex'&&p.args.length===2&&p.args[1]==='ringkas'))||p.args.some(v=>typeof v!=='string'||!v.trim()||v.length>200)))throw Error('Kelompok pembacaan dashboard tidak valid.');
  if(konteksSesiPanitia_)throw Error('Permintaan aplikasi bertingkat tidak diizinkan.');
  const mulai=Date.now(),rincian=[];let selesaiAuth=null,status='ok';tahapWaktu_=[];
  try{

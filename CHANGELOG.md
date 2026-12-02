@@ -1,5 +1,8 @@
 # Changelog
 
+## 2 Desember 2026 — Pemuatan Rekap Program
+- Muat ringkasan Rekap dan tampilkan 50 peserta per halaman. Ambil rincian JP atau nilai saat diminta. Ekspor CSV tetap mencakup seluruh rekap.
+
 ## 2 Desember 2026 — Pemuatan Peserta Program
 - Baca header Sesi pada daftar peserta dan susun respons akhir hanya untuk halaman terpilih.
 - Gunakan satu pembacaan Riwayat_Validasi saat memeriksa penghapusan tertunda.

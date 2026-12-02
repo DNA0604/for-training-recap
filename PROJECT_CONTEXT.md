@@ -2,6 +2,9 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Pemuatan Rekap Program — 2 Desember 2026
+Simulasi 500 peserta, empat sesi, dan 2.000 catatan kehadiran mengurangi respons awal Rekap dari 2.123.844 menjadi 300.844 byte. Tabel menampilkan 50 peserta per halaman. Pencarian dan ekspor CSV memakai seluruh ringkasan, dan rincian seorang peserta dimuat saat dibuka. Perubahan mencakup Akses.gs, Code.gs, dan Index.html. Waktu pemuatan pada GAS perlu diukur ulang.
+
 ## Pemuatan Peserta Program — 2 Desember 2026
 Pada deployment, pemilihan Program tercatat 2.261 ms dan pemeriksaan penghapusan tertunda 3.163 ms. Daftar Peserta kini membaca header Sesi saja untuk memeriksa struktur dan menyusun respons setelah memilih baris halaman. Pemeriksaan penghapusan membaca Riwayat_Validasi sekali per permintaan. Pengukuran lokal menunjukkan hasil setara. Waktu GAS perlu diukur ulang.
 

@@ -3646,10 +3646,20 @@ function statistikCSVRekap_(member,sessions,attendance,notes,indicators,zona){
   });
   stats.jumlah_izin=izin.size;return stats;
 }
-function muatRekapJPProgramIndex(idProgram){
+function muatRekapJPProgramIndex(idProgram,mode){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatRekapJPProgramIndex');
+  return bangunRekapJPProgramIndex_(idProgram,mode==='ringkas','');
+}
+function muatRincianRekapPesertaIndex(idProgram,idKeikutsertaan){
+  if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatRincianRekapPesertaIndex');
+  const id=String(idKeikutsertaan||'').trim();
+  if(!id||id.length>200)throw Error('Pilih peserta yang akan dilihat.');
+  const result=bangunRekapJPProgramIndex_(idProgram,false,id);
+  if(!result.nilai_akhir.sukses)throw Error(result.nilai_akhir.pesan);
+  return {sukses:true,peserta:result.peserta[0]};
+}
+function bangunRekapJPProgramIndex_(idProgram,ringkas,target){
   wajibPemilikIndex_();blokirEditTertunda_();
-  wajibPemilikIndex_();
   idProgram=String(idProgram||'').trim();
   const txt=v=>String(v==null?'':v).trim();
   const program=tabelIndex_('Program',['id_program','nama_program']).records.filter(p=>txt(p.id_program)===idProgram);
@@ -3662,6 +3672,11 @@ function muatRekapJPProgramIndex(idProgram){
   const indikatorCSV=tabelIndex_('Indikator_Perilaku',['id_indikator','kode_indikator','jenis_indikator']).records;
   const peserta=tabelIndex_('Peserta',['id_peserta','nama_pegawai']).records;
   const ikut=tabelIndex_('Keikutsertaan',['id_program','id_peserta','id_keikutsertaan','unit_kerja_saat_pelatihan','status_keikutsertaan']).records.filter(t=>txt(t.id_program)===idProgram&&(typeof dalamJenjangAkses_!=='function'||dalamJenjangAkses_(t)));
+  if(target){
+    const selected=ikut.filter(k=>txt(k.id_keikutsertaan)===target);
+    if(selected.length!==1)throw Error('AKSES_DITOLAK: Peserta tidak tersedia pada program atau penugasan Anda.');
+    ikut.splice(0,ikut.length,selected[0]);
+  }
   const levelNames=new Map((typeof konteksJenjang_==='function'?konteksJenjang_(idProgram,'',false).daftar:[]).map(j=>[j.id,j.nama]));
   pastikanTidakAdaPresensiManualTertunda_(sesi.map(s=>txt(s.id_sesi)));
   const audit=tabelIndex_('Riwayat_Validasi',['jenis_data','id_referensi','id_transaksi_perubahan','status_transaksi']).records;
@@ -3731,11 +3746,18 @@ function muatRekapJPProgramIndex(idProgram){
       }catch(e){info.status='perlu_dihitung_atau_diperiksa';info.keterangan=e.message;belumHitung++;detail.push(s.id+': '+e.message);}
     });
     const lengkap=metaPeserta.length>0&&!ownMasalah.length&&!belumAbsen&&!belumLengkap&&!belumHitung;
-    return {statistik_csv:statistikCSV,id_jenjang:txt(t.id_jenjang),nama_jenjang:levelNames.get(txt(t.id_jenjang))||'',id_keikutsertaan:id,nama:nama.get(txt(t.id_peserta))||'(peserta tidak ditemukan)',unit:txt(t.unit_kerja_saat_pelatihan),status_peserta:txt(t.status_keikutsertaan),jp_diperoleh:menit/45,jp_acuan:ownMasalah.length?null:acuan/45,kekurangan_jp:ownMasalah.length?null:Math.max(0,acuan-menit)/45,persentase:!ownMasalah.length&&acuan>0?Math.min(100,menit/acuan*100):null,sesi_dihitung:selesai,belum_absen:belumAbsen,belum_lengkap:belumLengkap,belum_dihitung:belumHitung,status:lengkap?'lengkap':'sementara',detail:detail,rincian:rincian.sort((a,b)=>String(a.tanggal).localeCompare(String(b.tanggal))||a.id_sesi.localeCompare(b.id_sesi))};
+    return {statistik_csv:statistikCSV,id_jenjang:txt(t.id_jenjang),nama_jenjang:levelNames.get(txt(t.id_jenjang))||'',id_keikutsertaan:id,nama:nama.get(txt(t.id_peserta))||'(peserta tidak ditemukan)',unit:txt(t.unit_kerja_saat_pelatihan),status_peserta:txt(t.status_keikutsertaan),jp_diperoleh:menit/45,jp_acuan:ownMasalah.length?null:acuan/45,kekurangan_jp:ownMasalah.length?null:Math.max(0,acuan-menit)/45,persentase:!ownMasalah.length&&acuan>0?Math.min(100,menit/acuan*100):null,sesi_dihitung:selesai,belum_absen:belumAbsen,belum_lengkap:belumLengkap,belum_dihitung:belumHitung,status:lengkap?'lengkap':'sementara',detail:detail,rincian:ringkas?null:rincian.sort((a,b)=>String(a.tanggal).localeCompare(String(b.tanggal))||a.id_sesi.localeCompare(b.id_sesi))};
   }).sort((a,b)=>a.nama.localeCompare(b.nama,'id'));
   let akhir;try{akhir=nilaiAkhirUntukRekap_(idProgram,ikut);}catch(e){akhir={sukses:false,tersedia:false,pesan:'Nilai akhir belum dapat dimuat: '+e.message,peserta:[]};}
-  const akhirMap=new Map(akhir.peserta.map(p=>[p.id_keikutsertaan,p]));hasil.forEach(p=>p.nilai_akhir=akhirMap.get(p.id_keikutsertaan)||null);
-  return {nilai_akhir:{sukses:akhir.sukses,tersedia:akhir.tersedia,aturan:akhir.aturan||null,pesan:akhir.pesan||''},sukses:true,id_program:idProgram,nama_program:txt(program[0].nama_program),jp_acuan:masalah.length||new Set(sesi.map(t=>txt(t.id_jenjang))).size>1?null:totalMenit/45,jumlah_sesi:meta.length,sesi_diabaikan:diabaikan,masalah:masalah,peserta:hasil};
+  const akhirMap=new Map(akhir.peserta.map(p=>[p.id_keikutsertaan,p]));
+  const pesertaHasil=hasil.map(p=>{
+    const nilai=akhirMap.get(p.id_keikutsertaan)||null;
+    if(!ringkas)return {...p,nilai_akhir:nilai};
+    const {detail,rincian,...summary}=p;
+    return {...summary,nilai_akhir:nilai?{nilai:nilai.nilai,status:nilai.status,
+      pengajar:{nilai:nilai.pengajar.nilai},panitia:{nilai:nilai.panitia.nilai}}:null};
+  });
+  return {nilai_akhir:{sukses:akhir.sukses,tersedia:akhir.tersedia,aturan:akhir.aturan||null,pesan:akhir.pesan||''},sukses:true,id_program:idProgram,nama_program:txt(program[0].nama_program),jp_acuan:masalah.length||new Set(sesi.map(t=>txt(t.id_jenjang))).size>1?null:totalMenit/45,jumlah_sesi:meta.length,sesi_diabaikan:diabaikan,masalah:masalah,peserta:pesertaHasil};
 }
 
 function muatCatatanPerilakuIndex(idSesi){

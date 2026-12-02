@@ -347,6 +347,7 @@ window.resolveDatabaseBase = function(canonical) {
       .dialog-fields .wide {
         grid-column: 1/-1;
       }
+      #recapPager[hidden] { display: none; }
       .buttons {
         display: flex;
         justify-content: end;
@@ -1068,6 +1069,11 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
                 </thead>
                 <tbody id="recapBody"></tbody>
               </table>
+            </div>
+            <div class="buttons" id="recapPager" hidden>
+              <button class="btn" id="recapPrev" type="button">Kembali</button>
+              <span id="recapPageInfo" role="status"></span>
+              <button class="btn" id="recapNext" type="button">Berikutnya</button>
             </div>
             <div id="recapEmpty" class="empty">
               Pilih program untuk memuat rekap.
@@ -2889,7 +2895,10 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           render();
         }
       }
+      let recapPage=0,recapDetailSeq=0;
+      const recapPageSize=50;
       function resetRecap() {
+        recapPage=0;
         $("recapFinalInfo").textContent="Nilai akhir peserta menggunakan evaluasi Pengajar dan Panitia; JP serta catatan perilaku tetap terpisah.";
         if($("finalScoreDialog").open)$("finalScoreDialog").close();
         if ($("detailDialog").open) $("detailDialog").close();
@@ -2930,7 +2939,13 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         $("recapEmpty").textContent = recapRows.length
           ? "Nama peserta tidak ditemukan."
           : "Belum ada data rekap. Pilih program lalu muat rekap.";
-        filtered.forEach((p) => {
+        const pages=Math.ceil(filtered.length/recapPageSize);
+        recapPage=Math.min(recapPage,Math.max(0,pages-1));
+        $("recapPager").hidden=pages<=1;
+        $("recapPrev").disabled=recapPage===0;
+        $("recapNext").disabled=recapPage+1>=pages;
+        $("recapPageInfo").textContent="Halaman "+(recapPage+1)+" dari "+pages;
+        filtered.slice(recapPage*recapPageSize,(recapPage+1)*recapPageSize).forEach((p) => {
           const tr = document.createElement("tr"),
             name = cell(""),
             open = document.createElement("a");
@@ -2948,14 +2963,14 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
               encodeURIComponent(p.id_keikutsertaan) +
               "&program=" +
               encodeURIComponent($("program").value);
-          else open.addEventListener("click", () => bukaRincianJP(p));
+          else open.addEventListener("click", () => muatRincianRekap(p,open,bukaRincianJP));
           name.append(open);
           const jpDetail = document.createElement("button");
           jpDetail.type = "button";
           jpDetail.className = "action";
           jpDetail.style.display = "block";
           jpDetail.textContent = "Rincian JP";
-          jpDetail.addEventListener("click", () => bukaRincianJP(p));
+          jpDetail.addEventListener("click", () => muatRincianRekap(p,jpDetail,bukaRincianJP));
           name.append(jpDetail);
           const sub = document.createElement("span");
           sub.className = "sub";
@@ -2985,7 +3000,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             " belum lengkap · " +
             p.belum_dihitung +
             " perlu dihitung / diperiksa";
-          status.title = p.detail.join("\n");
+          if(p.detail)status.title=p.detail.join("\n");
           status.append(badge, detail);
           tr.append(status);
           const score = recapScores.get(p.id_keikutsertaan);
@@ -3003,7 +3018,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
                     score.jumlah_catatan +
                     " catatan",
             ),
-            (()=>{const td=cell(''),f=p.nilai_akhir;if(!f){td.textContent='Belum tersedia';return td;}const value=document.createElement('strong');value.textContent=formatRekap(f.nilai);const badge=document.createElement('span');badge.className='sub';badge.textContent=statusNilaiAkhir(f.status);const basis=document.createElement('span');basis.className='sub';basis.textContent='Pengajar '+formatRekap(f.pengajar.nilai)+' · Panitia '+formatRekap(f.panitia.nilai);const detail=document.createElement('button');detail.type='button';detail.className='action';detail.textContent='Rincian Nilai';detail.addEventListener('click',()=>bukaNilaiAkhir(p));td.append(value,badge,basis,detail);td.title=f.alasan.join('\n');return td;})(),
+            (()=>{const td=cell(''),f=p.nilai_akhir;if(!f){td.textContent='Belum tersedia';return td;}const value=document.createElement('strong');value.textContent=formatRekap(f.nilai);const badge=document.createElement('span');badge.className='sub';badge.textContent=statusNilaiAkhir(f.status);const basis=document.createElement('span');basis.className='sub';basis.textContent='Pengajar '+formatRekap(f.pengajar.nilai)+' · Panitia '+formatRekap(f.panitia.nilai);const detail=document.createElement('button');detail.type='button';detail.className='action';detail.textContent='Rincian Nilai';detail.addEventListener('click',()=>muatRincianRekap(p,detail,bukaNilaiAkhir));td.append(value,badge,basis,detail);if(f.alasan)td.title=f.alasan.join('\n');return td;})(),
           );
           body.append(tr);
         });
@@ -3016,6 +3031,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           return;
         }
         recapLoading = true;
+        recapPage=0;
         recapRows = [];
         recapProgram = "";
         recapScores = new Map();
@@ -3025,7 +3041,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         $("recapInfo").textContent = "Memuat rekap program…";
         try {
           const [r, nilai] = await Promise.all([
-            rpc("muatRekapJPProgramIndex", id),
+            rpc("muatRekapJPProgramIndex", id, "ringkas"),
             rpc("muatNilaiPerilakuProgramIndex", id),
           ]);
           if (seq !== recapSeq) return;
@@ -3068,6 +3084,22 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             recapLoading = false;
             controls();
           }
+        }
+      }
+      async function muatRincianRekap(p,button,show){
+        if(p.rincian){show(p);return;}
+        if(button.getAttribute('aria-busy')==='true')return;
+        const seq=recapSeq,detailSeq=++recapDetailSeq,program=recapProgram,label=button.textContent;
+        button.setAttribute('aria-busy','true');button.disabled=true;button.textContent='Memuat…';
+        try{
+          const result=await rpc('muatRincianRekapPesertaIndex',program,p.id_keikutsertaan);
+          if(seq!==recapSeq||detailSeq!==recapDetailSeq||program!==recapProgram||!button.isConnected)return;
+          if(!result?.peserta)throw Error('Rincian peserta belum tersedia.');
+          show(result.peserta);
+        }catch(e){
+          if(seq===recapSeq&&detailSeq===recapDetailSeq&&button.isConnected)$('recapInfo').textContent=e.message||'Rincian peserta gagal dimuat.';
+        }finally{
+          button.removeAttribute('aria-busy');button.disabled=false;button.textContent=label;
         }
       }
       function bukaRincianJP(p) {
@@ -4587,7 +4619,9 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       $("tabSesi").addEventListener("click", () => pilihTab("sesi"));
       $("tabRekap").addEventListener("click", () => pilihTab("rekap"));
       $("refreshRecap").addEventListener("click", loadRecap);
-      $("recapSearch").addEventListener("input", renderRecap);
+      $("recapSearch").addEventListener("input",()=>{recapPage=0;renderRecap();});
+      $("recapPrev").addEventListener("click",()=>{recapPage=Math.max(0,recapPage-1);renderRecap();});
+      $("recapNext").addEventListener("click",()=>{recapPage++;renderRecap();});
       $("calculate").addEventListener("click", calculateJP);
       function preselectMonitoring(para) {
         const p = allPrograms.find(p => p.id_program === String(para.program || ""));
