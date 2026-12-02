@@ -1,5 +1,9 @@
 # Changelog
 
+## 2 Desember 2026 — Pemuatan Peserta Program
+- Baca header Sesi pada daftar peserta dan susun respons akhir hanya untuk halaman terpilih.
+- Gunakan satu pembacaan Riwayat_Validasi saat memeriksa penghapusan tertunda.
+
 ## 30 November 2026 — Tampilan login dengan foto gedung terbaru
 - Gunakan foto gedung sebagai latar penuh dengan gradasi navy dan kredit kolaborasi di bagian bawah.
 

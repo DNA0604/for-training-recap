@@ -20,9 +20,9 @@ function auditHapus_() {
   if(required.some(k=>!header.includes(k))||new Set(header.filter(Boolean)).size!==header.filter(Boolean).length)throw Error('Header Riwayat_Validasi tidak sesuai.');
   const records=[];values.slice(1).forEach((row,i)=>{if(!row.some(v=>v!==''&&v!=null))return;const r={__baris:i+2};header.forEach((h,c)=>{if(h)r[h]=row[c];});records.push(r);});return {header,records};
 }
-function transaksiHapus_() {
+function transaksiHapus_(audit) {
   const m=new Map();
-  auditHapus_().records.filter(r=>teksHapus_(r.jenis_tindakan).toLowerCase()==='hapus_data').forEach(r=>{const status=statusTransaksiHapus_(r.status_transaksi);if(status)m.set(teksHapus_(r.id_transaksi_perubahan)||'TANPA-ID-BARIS-'+r.__baris,Object.assign({},r,{status_transaksi:status}));});
+  (audit||auditHapus_()).records.filter(r=>teksHapus_(r.jenis_tindakan).toLowerCase()==='hapus_data').forEach(r=>{const status=statusTransaksiHapus_(r.status_transaksi);if(status)m.set(teksHapus_(r.id_transaksi_perubahan)||'TANPA-ID-BARIS-'+r.__baris,Object.assign({},r,{status_transaksi:status}));});
   return m;
 }
 function pastikanTidakAdaHapusTertunda_(opsi) {
@@ -35,9 +35,9 @@ function pastikanTidakAdaHapusTertunda_(opsi) {
 }
 /** Read-only audit classification. Blank legacy statuses are not transaction locks. */
 function statusTransaksiHapus_(v) { return teksHapus_(v).toUpperCase(); }
-function kelompokAuditTransaksiHapus_() {
+function kelompokAuditTransaksiHapus_(snapshot) {
   const groups=new Map();let legacy=0;
-  auditHapus_().records.forEach(r=>{
+  (snapshot||auditHapus_()).records.forEach(r=>{
     if(teksHapus_(r.jenis_tindakan).toLowerCase()==='cadangan_hapus')return;
     const tx=teksHapus_(r.id_transaksi_perubahan),status=statusTransaksiHapus_(r.status_transaksi);
     if(!status){legacy++;return;}
@@ -89,8 +89,8 @@ function petunjukAuditTransaksiHapus_(g,scope) {
   else if(/konfirmasi_jp|perubahan_jp/.test(action))saran='Transaksi konfirmasi JP sesi '+ref+' perlu diperiksa pada Riwayat_Validasi. Pemeriksaan ini tidak menjalankan perhitungan atau pemulihan otomatis.';
   return {id_transaksi:g.id,jenis:kind,referensi:ref,tindakan:action,status:g.status,baris:g.row.__baris,programs:Array.from(scope.programs),program,page,saran,cakupan_tidak_diketahui:scope.unknown};
 }
-function periksaAuditSebelumHapus_(plan) {
-  const audit=kelompokAuditTransaksiHapus_();if(!audit.groups.length)return {legacy:audit.legacy,transaksi:[],blokir:[]};
+function periksaAuditSebelumHapus_(plan,snapshot) {
+  const audit=kelompokAuditTransaksiHapus_(snapshot);if(!audit.groups.length)return {legacy:audit.legacy,transaksi:[],blokir:[]};
   const maps=petaDataTransaksiHapus_(),targets=new Set(),programs=new Set(),people=new Set();
   if(plan)plan.tables.forEach(t=>t.rows.forEach(r=>{
     targets.add(t.name+'|'+r.id);const row=Object.fromEntries(t.header.map((k,i)=>[k,r.values[i]]));
@@ -258,7 +258,7 @@ function hapusDataIndex(d) {
 }
 function muatPenghapusanTertundaIndex() {
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatPenghapusanTertundaIndex');
-  wajibPemilikIndex_();const audit=periksaAuditSebelumHapus_(null);return {sukses:true,transaksi_lain:audit.transaksi.filter(t=>!t.penghapusan),jumlah_riwayat_lama:audit.legacy,transaksi:Array.from(transaksiHapus_(),([tx,r])=>({tx,row:r})).filter(x=>!['SELESAI','DIBATALKAN'].includes(x.row.status_transaksi)).map(x=>Object.assign({id_transaksi:x.tx,status:x.row.status_transaksi},JSON.parse(x.row.nilai_sesudah)))};
+  wajibPemilikIndex_();const snapshot=ukurTahap_('penghapusan_riwayat',auditHapus_),audit=periksaAuditSebelumHapus_(null,snapshot);return {sukses:true,transaksi_lain:audit.transaksi.filter(t=>!t.penghapusan),jumlah_riwayat_lama:audit.legacy,transaksi:Array.from(transaksiHapus_(snapshot),([tx,r])=>({tx,row:r})).filter(x=>!['SELESAI','DIBATALKAN'].includes(x.row.status_transaksi)).map(x=>Object.assign({id_transaksi:x.tx,status:x.row.status_transaksi},JSON.parse(x.row.nilai_sesudah)))};
 }
 function lanjutkanPenghapusanIndex(d) {
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('lanjutkanPenghapusanIndex');

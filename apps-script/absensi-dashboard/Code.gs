@@ -4324,10 +4324,28 @@ function pratinjauImporPesertaIndex(idProgram,rows,idJenjang){
 function muatPesertaProgramIndex(idProgram,q,page,idJenjang){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatPesertaProgramIndex');
   wajibPemilikIndex_();idProgram=String(idProgram||'').trim();pastikanProgramPeserta_(idProgram);q=String(q||'').trim().toLowerCase();page=Math.max(0,Math.floor(Number(page)||0));
-  const tujuan=typeof konteksJenjang_==='function'?konteksJenjang_(idProgram,idJenjang,false):{id:''};
-  const r=bacaRegistriPeserta_(),all=r.k.records.filter(k=>!pesertaDiarsipkan_(r.byId.get(String(k.id_peserta).trim()))&&String(k.id_program).trim()===idProgram&&(typeof dalamJenjangAkses_!=='function'||dalamJenjangAkses_(k))&&(!tujuan.id||String(k.id_jenjang).trim()===tujuan.id)).map(k=>{const p=r.byId.get(String(k.id_peserta).trim());return {id_jenjang:String(k.id_jenjang||''),jenjang:typeof konteksJenjang_==='function'?(tujuan.daftar.find(j=>j.id===String(k.id_jenjang).trim())||{}).nama||'':'',id_keikutsertaan:String(k.id_keikutsertaan),id_peserta:String(p.id_peserta),nama:String(p.nama_pegawai),nip:String(p.nip),unit:String(k.unit_kerja_saat_pelatihan||''),status:String(k.status_keikutsertaan||'')};});
-  const filtered=all.filter(p=>(p.nama+' '+p.nip+' '+p.unit).toLowerCase().includes(q)).sort((a,b)=>a.nama.localeCompare(b.nama,'id'));
-  return {sukses:true,total:all.length,jumlah_cocok:filtered.length,page:page,peserta:filtered.slice(page*50,page*50+50)};
+  const tujuan=ukurTahap_('peserta_cakupan',()=>typeof konteksJenjang_==='function'?konteksJenjang_(idProgram,idJenjang,false,true):{id:'',daftar:[]});
+  const r=ukurTahap_('peserta_registri',bacaRegistriPeserta_);
+  return ukurTahap_('peserta_saring_halaman',()=>{
+    const levels=new Map(tujuan.daftar.map(j=>[j.id,j.nama])),matches=[];
+    const trim=v=>String(v).trim();
+    let total=0;
+    for(const k of r.k.records){
+      if(trim(k.id_program)!==idProgram||tujuan.id&&trim(k.id_jenjang)!==tujuan.id||
+        typeof dalamJenjangAkses_==='function'&&!dalamJenjangAkses_(k))continue;
+      const p=r.byId.get(trim(k.id_peserta));
+      if(pesertaDiarsipkan_(p))continue;
+      total++;
+      const nama=String(p.nama_pegawai),nip=String(p.nip),unit=String(k.unit_kerja_saat_pelatihan||'');
+      if(!q||(nama+' '+nip+' '+unit).toLowerCase().includes(q))matches.push({k,p,nama,nip,unit});
+    }
+    matches.sort((a,b)=>a.nama.localeCompare(b.nama,'id'));
+    const peserta=matches.slice(page*50,page*50+50).map(({k,p,nama,nip,unit})=>({
+      id_jenjang:String(k.id_jenjang||''),jenjang:levels.get(trim(k.id_jenjang))||'',id_keikutsertaan:String(k.id_keikutsertaan),
+      id_peserta:String(p.id_peserta),nama,nip,unit,status:String(k.status_keikutsertaan||'')
+    }));
+    return {sukses:true,total,jumlah_cocok:matches.length,page,peserta};
+  });
 }
 function cariPesertaLamaIndex(q,idProgram,idJenjang){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('cariPesertaLamaIndex');

@@ -1,6 +1,9 @@
 # Monitoring Pelatihan Pegawai — handoff
 
-Status updated: 30 November 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
+Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
+
+## Pemuatan Peserta Program — 2 Desember 2026
+Pada deployment, pemilihan Program tercatat 2.261 ms dan pemeriksaan penghapusan tertunda 3.163 ms. Daftar Peserta kini membaca header Sesi saja untuk memeriksa struktur dan menyusun respons setelah memilih baris halaman. Pemeriksaan penghapusan membaca Riwayat_Validasi sekali per permintaan. Pengukuran lokal menunjukkan hasil setara. Waktu GAS perlu diukur ulang.
 
 ## Tampilan login dengan latar gedung — 30 November 2026
 Cabang desain memakai foto gedung terbaru dari pengguna sebagai latar penuh, gradasi navy di bagian bawah, kartu masuk terpusat, dan kredit kolaborasi pada kaki halaman. Untuk memasangnya pada T8, ganti **Akses.gs**.
