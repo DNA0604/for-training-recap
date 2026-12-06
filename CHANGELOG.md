@@ -1,5 +1,8 @@
 # Changelog
 
+## 6 Desember 2026 — Notifikasi Monitoring
+- Gunakan dialog Hitung JP dengan pilihan Batal dan Hitung JP. Tampilkan hasil perhitungan serta kegagalan audit ekspor CSV melalui toast di tengah layar.
+
 ## 6 Desember 2026 — Pemuatan login dan Beranda
 - Gunakan direktori yang sudah diperiksa saat menerbitkan sesi untuk akun Google tertaut. Gunakan kembali jadwal sesi saat menghitung status kehadiran di Beranda.
 - Tambahkan pengukuran tahap callback login, pembacaan Kehadiran dan catatan, serta peringkasan Beranda.

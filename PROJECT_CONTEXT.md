@@ -2,6 +2,9 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Notifikasi Monitoring — 6 Desember 2026
+Hitung JP Sesi memakai dialog konfirmasi di dalam Monitoring dengan tombol Batal dan Hitung JP. Toast di tengah layar menampilkan hasil JP dan kegagalan audit ekspor CSV. Gunakan Index.html dari branch ui/toast-monitoring.
+
 ## Pemuatan login dan Beranda — 6 Desember 2026
 Pengguna melaporkan rata-rata callback login 12 detik dan Beranda 7 detik. Satu log Beranda menunjukkan total 4.400 ms, otorisasi 306 ms, dan eksekusi 4.094 ms. Callback kini membaca direktori sekali untuk akun tertaut dalam lock yang sama. Beranda memakai ulang jadwal yang sudah diproses. Pada simulasi 500 peserta dan empat sesi, hasil ringkasan setara dan pemanggilan pengolahan waktu jadwal turun dari 4.022 ke 16. Pembacaan sheet Beranda tetap tujuh. Ganti Akses.gs dan Code.gs bersamaan, lalu bandingkan log WAKTU untuk selesaikanCallbackLoginPanitia dan muatBerandaIndex pada deployment.
 

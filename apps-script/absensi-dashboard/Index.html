@@ -582,7 +582,9 @@ body.flat-dashboard {font:14px/1.6 'Segoe UI',Arial,sans-serif; background:var(-
 .flat-dashboard .dash-skip {position:fixed; left:16px; top:-100px; z-index:100; background:#fff; padding:10px 18px; border:2px solid #087f70}
 .flat-dashboard .dash-skip:focus {top:10px}
 .flat-dashboard .dash-backdrop {display:none}
-.dash-toast {position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#1b4337; color:#fff; border-radius:6px; padding:12px 20px; z-index:100; font-size:12px; max-width:90vw}
+.dash-toast {position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); width:max-content; max-width:min(36rem, calc(100vw - 2rem)); overflow-wrap:anywhere; pointer-events:none; background:#203960; color:#fff; border-radius:12px; padding:14px 20px; z-index:100; font-size:14px; box-shadow:0 8px 28px #192e5033}
+.dash-toast[data-type="success"] {background:#1b4337}
+.dash-toast[data-type="error"] {background:#8b2734}
 .flat-dashboard.dash-nav-collapsed {padding-left:0}
 .dash-nav-collapsed .dash-sidebar {transform:translateX(-100%)}
 .flat-dashboard.public-page {padding:0; background:#f0f5f2}
@@ -1673,6 +1675,17 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         </div>
       </form>
     </dialog>
+    <dialog id="calculateDialog" aria-labelledby="calculateTitle" aria-describedby="calculateScope calculateRule">
+      <form method="dialog" class="dialog-body">
+        <h2 id="calculateTitle">Hitung JP Sesi</h2>
+        <p id="calculateScope"></p>
+        <p id="calculateRule">Aturan sementara: toleransi datang maksimal 10 menit. Pulang lebih awal mengurangi JP.</p>
+        <div class="buttons">
+          <button class="btn" value="cancel" autofocus>Batal</button>
+          <button class="btn primary" value="calculate">Hitung JP</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="detailDialog" style="width: min(1200px, 96vw)">
       <div class="dialog-body">
         <div class="sectionhead">
@@ -1846,6 +1859,15 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             .withFailureHandler(reject)
             [name](...args),
         );
+      }
+      let toastTimer;
+      function toast(text, type = "") {
+        const element = $("dashToast");
+        clearTimeout(toastTimer);
+        element.dataset.type = type;
+        element.hidden = false;
+        element.textContent = text;
+        toastTimer = setTimeout(() => { element.hidden = true; }, 4500);
       }
       function message(text, type = "") {
         $("message").textContent = text;
@@ -2857,17 +2879,18 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         );
         resetPilihanSesi();
       });
-      async function calculateJP() {
+      let calculateSessionId = "";
+      function confirmCalculateJP() {
         if (!currentSession || saving || loading || publishing) return;
-        const id = currentSession.id_sesi;
-        if (
-          !window.confirm(
-            "Hitung JP seluruh kehadiran pada sesi " +
-              currentSession.nama +
-              "?\nAturan sementara: toleransi datang maksimal 10 menit; pulang lebih awal mengurangi JP.",
-          )
-        )
-          return;
+        calculateSessionId = currentSession.id_sesi;
+        $("calculateScope").textContent =
+          "Hitung JP seluruh kehadiran pada sesi " + currentSession.nama + "?";
+        const dialog = $("calculateDialog");
+        dialog.returnValue = "";
+        dialog.showModal();
+      }
+      async function calculateJP(id) {
+        if (!currentSession || currentSession.id_sesi !== id || saving || loading || publishing) return;
         saving = true;
         controls();
         render();
@@ -2878,12 +2901,10 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           saving = false;
           resetRecap();
           await load();
-          message(
-            r.pesan,
-            r.bermasalah.length || r.perlu_verifikasi ? "error" : "success",
-          );
+          toast(r.pesan, r.bermasalah.length || r.perlu_verifikasi ? "error" : "success");
         } catch (e) {
-          message(
+          message("");
+          toast(
             (e.message || "Perhitungan belum terkonfirmasi.") +
               " Muat ulang data sebelum mengulang.",
             "error",
@@ -4595,7 +4616,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             await rpc("catatEksporStatistikT6",{program,
               jenjang:current.jenjang.filter(j=>j.program===program).map(j=>j.id).sort(),
               sesi:current.sesi.filter(s=>s.id_program===program).map(s=>s.id_sesi).sort()});
-          }catch(e){window.alert(e.message||"Ekspor belum dapat dicatat.");return;}
+          }catch(e){toast(e.message||"Ekspor belum dapat dicatat.", "error");return;}
           finally{button.disabled=recapLoading||!recapRows.length;}
           if(recapLoading||rows!==recapRows||program!==recapProgram||program!==$("program").value)return;
         }
@@ -4622,7 +4643,10 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       $("recapSearch").addEventListener("input",()=>{recapPage=0;renderRecap();});
       $("recapPrev").addEventListener("click",()=>{recapPage=Math.max(0,recapPage-1);renderRecap();});
       $("recapNext").addEventListener("click",()=>{recapPage++;renderRecap();});
-      $("calculate").addEventListener("click", calculateJP);
+      $("calculate").addEventListener("click", confirmCalculateJP);
+      $("calculateDialog").addEventListener("close", (event) => {
+        if (event.target.returnValue === "calculate") calculateJP(calculateSessionId);
+      });
       function preselectMonitoring(para) {
         const p = allPrograms.find(p => p.id_program === String(para.program || ""));
         if (!p) return;
@@ -4706,15 +4730,6 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
     const backdrop = document.getElementById('dashBackdrop');
     const mobile = window.matchMedia('(max-width: 900px)');
     const date = document.getElementById('dashDate');
-    let toastTimer;
-    function toast(text) {
-      const el = document.getElementById('dashToast');
-      if (!el) return;
-      el.textContent = text;
-      el.hidden = false;
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { el.hidden = true; }, 4500);
-    }
     function updateHeaderDate() {
       if (!date) return;
       const now = new Date();
