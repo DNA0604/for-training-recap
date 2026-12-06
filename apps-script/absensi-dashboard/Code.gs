@@ -4729,6 +4729,9 @@ function bukaPanelPeserta_(){wajibPemilikIndex_();SpreadsheetApp.getUi().showMod
 
 function statusKehadiranProfil_(s,k,now,zona){
   let start,end;try{start=waktuJadwalJP_(s.tanggal_sesi,s.jam_mulai,zona);end=waktuJadwalJP_(s.tanggal_sesi,s.jam_selesai,zona);if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)throw Error('Jadwal tidak valid.');}catch(e){return {status:'perlu_verifikasi',selesai:false,terlambat:null,keterangan:e.message};}
+  return statusKehadiranDenganJadwal_(s,k,now,zona,start,end);
+}
+function statusKehadiranDenganJadwal_(s,k,now,zona,start,end){
   if(now<start)return {status:'belum_berlangsung',selesai:false,terlambat:null,keterangan:'Sesi belum berlangsung.'};
   const ended=now>=end,d=k&&(k.waktu_datang_terverifikasi||k.waktu_datang),p=k&&(k.waktu_pulang_terverifikasi||k.waktu_pulang);
   const manual=statusPresensiManual_(k);if(manual)return {status:manual.hadir?'hadir_lengkap':manual.status,selesai:ended,berlangsung:!ended,terlambat:null,terlambat_manual:manual.terlambat,manual:manual.label,keterangan:'Presensi manual: '+manual.label+'. '+(manual.terlambat?'JP dipotong tetap 15 menit; waktu keterlambatan aktual tidak dicatat.':manual.hadir?'JP mengikuti durasi efektif sesi.':'Tidak menghadiri sesi; JP 0.')+(manual.keterangan?' '+manual.keterangan:'')};
@@ -4782,10 +4785,10 @@ function muatBerandaIndex() {
     peserta: tabelIndex_('Peserta', ['id_peserta']).records,
     ikut: tabelIndex_('Keikutsertaan', ['id_keikutsertaan','id_program','id_peserta','status_keikutsertaan']).records,
     sesi: tabelIndex_('Sesi', ['id_sesi','id_program','nama_sesi','tanggal_sesi','jam_mulai','jam_selesai']).records,
-    hadir: tabelIndex_('Kehadiran', ['id_kehadiran','id_sesi','id_keikutsertaan','waktu_datang','waktu_pulang','waktu_datang_terverifikasi','waktu_pulang_terverifikasi']).records,
-    catatan: tabelIndex_('Catatan_Perilaku', ['id_catatan','id_keikutsertaan','id_sesi','status_validasi']).records
+    hadir: ukurTahap_('beranda_baca_kehadiran',()=>tabelIndex_('Kehadiran', ['id_kehadiran','id_sesi','id_keikutsertaan','waktu_datang','waktu_pulang','waktu_datang_terverifikasi','waktu_pulang_terverifikasi']).records),
+    catatan: ukurTahap_('beranda_baca_catatan',()=>tabelIndex_('Catatan_Perilaku', ['id_catatan','id_keikutsertaan','id_sesi','status_validasi']).records)
   };
-  const result = ringkasBeranda_(typeof saringBerandaPanitia_==='function'?saringBerandaPanitia_(data):data, Date.now(), zona);
+  const result = ukurTahap_('beranda_ringkas',()=>ringkasBeranda_(typeof saringBerandaPanitia_==='function'?saringBerandaPanitia_(data):data, Date.now(), zona));
   result.navigasi = navigasiPelatihan_();
   return result;
 }
@@ -4865,7 +4868,7 @@ function ringkasBeranda_(data, now, zona) {
     if (attendancePairs.has(pair)) throw Error('Catatan kehadiran duplikat pada sesi. Periksa Data di Pengelolaan.');
     attendancePairs.add(pair);
     if (s.end > now) return;
-    const state = statusKehadiranProfil_(s.raw, k, now, zona);
+    const state = statusKehadiranDenganJadwal_(s.raw,k,now,zona,s.start,s.end);
     if (state.selesai && !['hadir_lengkap','sakit','izin','alpa'].includes(state.status)) attendanceReview++;
   });
   const programRows = Array.from(programs, ([id, p]) => ({

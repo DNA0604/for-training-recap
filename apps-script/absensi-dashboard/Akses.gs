@@ -281,42 +281,59 @@ function responsGoogleAkses_(response){
   let data;try{data=JSON.parse(response.getContentText());}catch(e){throw Error('Respons Google tidak dapat diverifikasi.');}return data;
 }
 function ambilGoogleAkses_(url,options){let response;try{response=UrlFetchApp.fetch(url,options);}catch(e){throw Error('Koneksi verifikasi Google belum berhasil. Mulai uji login baru.');}return responsGoogleAkses_(response);}
-function identitasDirektoriAkses_(identity,state){
-  const lock=LockService.getScriptLock();lock.waitLock(30000);
+function identitasDirektoriAkses_(identity,state,tujuan){
+  const lock=LockService.getScriptLock();ukurTahap_('login_lock_direktori',()=>lock.waitLock(30000));
   try{
-    const book=bukuAkses_(),dir=direktoriAkses_(book);
+    const book=bukuAkses_(),dir=ukurTahap_('login_baca_direktori',()=>direktoriAkses_(book));
     if(Array.from(kelompokTransaksiAkses_(book,dir.history).values()).some(r=>teksAkses_(r.status_transaksi).toUpperCase()!=='SELESAI'))throw Error('Direktori memiliki perubahan belum selesai. Minta pemilik memeriksa transaksi akses.');
     const user=dir.pengguna.records.find(r=>emailAkses_(r.data.email_google)===identity.email);if(!user||user.data.status!=='aktif')throw Error('Akun Google ini belum terdaftar aktif sebagai panitia.');
     const d=user.data;if(d.google_sub&&d.google_sub!==identity.sub)throw Error('Identitas Google berbeda dari akun yang sudah ditautkan. Hubungi pemilik.');
     if(dir.pengguna.records.some(r=>r.data.id_pengguna!==d.id_pengguna&&teksAkses_(r.data.google_sub)===identity.sub))throw Error('Identitas Google sudah tertaut pada akun panitia lain.');
     if(!d.google_sub)perubahanAkses_(book,'GOOGLE_BIND',{id:d.id_pengguna,sub:identity.sub},'bind_'+state,identity.email,()=>({sheet:'Pengguna',id:d.id_pengguna,action:'tautkan_google',before:d,after:Object.assign({},d,{google_sub:identity.sub,updated_at:new Date()})}));
+    if(tujuan==='aplikasi'){
+      const terbaru=d.google_sub?dir:direktoriAkses_(book);
+      return ukurTahap_('login_simpan_sesi',()=>simpanSesiPanitia_(identity,terbaru));
+    }
+    if(tujuan==='verifikasi_akun')return {sukses:true,tujuan:'verifikasi_akun'};
     const scopes=cakupanAkses_(d.peran,d.id_pengguna,penugasanPenggunaAkses_(dir,d.id_pengguna),false).hitungJenjang();
     return {sukses:true,tujuan:'uji_identitas',email:identity.email,nama:identity.nama,peran:d.peran,jenjang:scopes,pembatasan_aplikasi_aktif:false,pesan:'Identitas Google dan akun panitia cocok. Ini hasil uji identitas; belum membuat sesi aplikasi.'};
   }finally{lock.releaseLock();}
 }
 function verifikasiUjiLoginGoogle(d){return tukarLoginGoogleAkses_(d,'uji_identitas');}
-function selesaikanCallbackLoginPanitia(d){if(!/^AKS-[a-f0-9]{64}$/i.test(teksAkses_(d&&d.state)))throw Error('Permintaan login tidak valid.');const raw=cacheLoginAkses_().get('GOOGLE-AKSES|'+teksAkses_(d&&d.state));if(!raw)throw Error('Sesi uji kedaluwarsa/sudah dipakai. Mulai login baru.');const tujuan=JSON.parse(raw).tujuan||'uji_identitas';return tukarLoginGoogleAkses_(d,tujuan);}
+function selesaikanCallbackLoginPanitia(d){
+  const mulai=Date.now(),sebelumnya=tahapWaktu_;let status='ok';tahapWaktu_=[];
+  try{
+    return denganHandleMemo_(()=>{
+      const state=teksAkses_(d&&d.state);
+      if(!/^AKS-[a-f0-9]{64}$/i.test(state))throw Error('Permintaan login tidak valid.');
+      const raw=cacheLoginAkses_().get('GOOGLE-AKSES|'+state);
+      if(!raw)throw Error('Sesi uji kedaluwarsa/sudah dipakai. Mulai login baru.');
+      return tukarLoginGoogleAkses_(d,JSON.parse(raw).tujuan||'uji_identitas');
+    });
+  }catch(e){status='galat';throw e;}
+  finally{try{catatWaktuPanggilan_('selesaikanCallbackLoginPanitia',mulai,mulai,status);}finally{tahapWaktu_=sebelumnya;}}
+}
 function tukarLoginGoogleAkses_(d,tujuan){
   d=d||{};const state=teksAkses_(d.state),key=teksAkses_(d.browser_key),code=teksAkses_(d.code);
   if(!/^AKS-[a-f0-9]{64}$/i.test(state)||!/^[a-f0-9]{64}$/i.test(key)||!code||code.length>4096||/[\r\n]/.test(code))throw Error('Permintaan uji login tidak valid.');
-  const lock=LockService.getScriptLock();lock.waitLock(10000);let pending,google;
+  const lock=LockService.getScriptLock();ukurTahap_('login_lock_state',()=>lock.waitLock(10000));let pending,google;
   try{
     const cache=cacheLoginAkses_(),raw=cache.get('GOOGLE-AKSES|'+state);if(!raw)throw Error('Sesi uji kedaluwarsa/sudah dipakai. Mulai login baru dari tab yang sama.');pending=JSON.parse(raw);if((pending.tujuan||'uji_identitas')!==tujuan||!['aplikasi','uji_identitas','verifikasi_akun','permohonan'].includes(tujuan))throw Error('Tujuan login tidak sesuai.');if(['aplikasi','verifikasi_akun','permohonan'].includes(tujuan)&&!aplikasiPanitiaAktif_())throw Error('Login aplikasi belum aktif.');
     if(pending.expires<Date.now()||pending.secret_hash!==hashAkses_(key))throw Error('Sesi browser login tidak cocok. Mulai login baru dari tab yang sama.');
     google=konfigurasiGoogleAkses_();if(!google||pending.config_hash!==hashAlurGoogleAkses_(tujuan,konfigurasiAkses_(),google)||google.callback!==callbackGoogleAkses_())throw Error('Konfigurasi akses berubah. Mulai uji login baru.');
     cache.remove('GOOGLE-AKSES|'+state);
   }finally{lock.releaseLock();}
-  const token=ambilGoogleAkses_('https://oauth2.googleapis.com/token',{method:'post',contentType:'application/x-www-form-urlencoded',payload:{client_id:google.client_id,client_secret:google.client_secret,code,code_verifier:pending.verifier,redirect_uri:google.callback,grant_type:'authorization_code'},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true});
+  const token=ukurTahap_('login_google_token',()=>ambilGoogleAkses_('https://oauth2.googleapis.com/token',{method:'post',contentType:'application/x-www-form-urlencoded',payload:{client_id:google.client_id,client_secret:google.client_secret,code,code_verifier:pending.verifier,redirect_uri:google.callback,grant_type:'authorization_code'},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true}));
   if(!token.access_token||typeof token.access_token!=='string'||/[\r\n]/.test(token.access_token)||String(token.token_type).toLowerCase()!=='bearer'||typeof token.id_token!=='string')throw Error('Token Google tidak lengkap.');
   // ID token is obtained only from the fixed Google TLS token endpoint, never from the browser.
   let claims;try{const parts=token.id_token.split('.');if(parts.length!==3||token.id_token.length>15000)throw Error();claims=JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[1])).getDataAsString('UTF-8'));}catch(e){throw Error('Identitas respons Google tidak dapat dibaca.');}
   if(!['https://accounts.google.com','accounts.google.com'].includes(claims.iss)||claims.aud!==google.client_id||claims.azp&&claims.azp!==google.client_id||claims.nonce!==pending.nonce||!Number.isFinite(claims.exp)||claims.exp<=Date.now()/1000||!Number.isFinite(claims.iat)||claims.iat>Date.now()/1000+300||claims.iat<Date.now()/1000-600||!/^[A-Za-z0-9_-]{1,255}$/.test(String(claims.sub||'')))throw Error('Klaim identitas Google tidak sesuai permintaan login.');
-  const profile=ambilGoogleAkses_('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+token.access_token},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true});
+  const profile=ukurTahap_('login_google_profil',()=>ambilGoogleAkses_('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+token.access_token},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true}));
   if(profile.email_verified!==true||profile.sub!==claims.sub)throw Error('Email/identitas Google belum terverifikasi.');
   const current=konfigurasiGoogleAkses_();if(!current||pending.config_hash!==hashAlurGoogleAkses_(tujuan,konfigurasiAkses_(),current))throw Error('Konfigurasi berubah selama uji login. Ulangi.');
   const verified={email:emailAkses_(profile.email),sub:String(profile.sub),nama:teksAkses_(profile.name)||emailAkses_(profile.email)};
   if(tujuan==='permohonan')return terbitkanTokenPemohon_(verified,key,pending.config_hash);
-  const identity=identitasDirektoriAkses_(verified,state);if(tujuan==='verifikasi_akun')return {sukses:true,tujuan:'verifikasi_akun'};return tujuan==='aplikasi'?simpanSesiPanitia_(identity,verified.sub):identity;
+  return identitasDirektoriAkses_(verified,state,tujuan);
 }
 /** T2: akses pemohon berdiri sendiri. Token ini bukan sesi panitia. */
 function konfigurasiPemohon_(){
@@ -1345,19 +1362,17 @@ function cabutSesiTersimpan_(token){
  if(props.getProperty(key)!==value)throw Error('Pencabutan sesi belum terkonfirmasi.');cacheLoginAkses_().remove('SESI-PANITIA|'+hashAkses_(token));
 }
 function hashKonfigurasiSesiAkses_(){return hashAkses_(serialAkses_([modeAplikasiPanitia_(),konfigurasiAkses_(),konfigurasiGoogleAkses_()]));}
-function simpanSesiPanitia_(identity,sub){
-  const lock=LockService.getScriptLock();lock.waitLock(10000);
-  try{
+/** Pemanggil memegang ScriptLock dan sudah membaca direktori untuk callback ini. */
+function simpanSesiPanitia_(identity,dir){
   if(!aplikasiPanitiaAktif_())throw Error('Login aplikasi belum aktif.');
-  const dir=direktoriAkses_(bukuAkses_()),user=dir.pengguna.records.find(r=>r.data.email_google===identity.email);
+  const user=dir.pengguna.records.find(r=>r.data.email_google===identity.email);
   if([...kelompokTransaksiAkses_(null,dir.history).values()].some(r=>r.status_transaksi!=='SELESAI'))throw Error('Direktori sedang diperiksa. Coba lagi nanti.');
-  if(!sub||!user||user.data.status!=='aktif'||user.data.google_sub!==sub)throw Error('Akun tidak tersedia untuk sesi aplikasi.');
+  if(!identity.sub||!user||user.data.status!=='aktif'||user.data.google_sub!==identity.sub)throw Error('Akun tidak tersedia untuk sesi aplikasi.');
   const jenjang=cakupanAkses_(user.data.peran,user.data.id_pengguna,penugasanPenggunaAkses_(dir,user.data.id_pengguna),false).hitungJenjang();
   const token=acakLoginAkses_(),now=Date.now(),record={uid:user.data.id_pengguna,sub:user.data.google_sub,peran_aktif:user.data.peran,versi:hashAkses_(serialAkses_(user.data)),created:now,last:now,expires:now+4*3600000,konfigurasi:hashKonfigurasiSesiAkses_()};
   bersihkanSesiTersimpan_();const props=PropertiesService.getScriptProperties(),key=kunciSesiTersimpan_(token),value=JSON.stringify(record);props.setProperty(key,value);if(props.getProperty(key)!==value)throw Error('Penyimpanan sesi belum terkonfirmasi.');
   cacheLoginAkses_().put('SESI-PANITIA|'+hashAkses_(token),value,4*3600);
   return {sukses:true,tujuan:'aplikasi',token,expires:record.expires,storage_key:kunciBrowserSesiAkses_(),url:callbackGoogleAkses_(),nama:user.data.nama,email:user.data.email_google,peran:user.data.peran,jenjang,pembatasan_aplikasi_aktif:true,pesan:'Berhasil masuk. Pilih Buka Aplikasi untuk melanjutkan.'};
-  }finally{lock.releaseLock();}
 }
 /**
  * Cache konteks direktori (Tahap 2). DEFAULT MATI: aktif hanya setelah pemilik menjalankan aktifkanCacheOtorisasiPanitia.

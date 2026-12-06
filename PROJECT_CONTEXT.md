@@ -2,6 +2,9 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Pemuatan login dan Beranda — 6 Desember 2026
+Pengguna melaporkan rata-rata callback login 12 detik dan Beranda 7 detik. Satu log Beranda menunjukkan total 4.400 ms, otorisasi 306 ms, dan eksekusi 4.094 ms. Callback kini membaca direktori sekali untuk akun tertaut dalam lock yang sama. Beranda memakai ulang jadwal yang sudah diproses. Pada simulasi 500 peserta dan empat sesi, hasil ringkasan setara dan pemanggilan pengolahan waktu jadwal turun dari 4.022 ke 16. Pembacaan sheet Beranda tetap tujuh. Ganti Akses.gs dan Code.gs bersamaan, lalu bandingkan log WAKTU untuk selesaikanCallbackLoginPanitia dan muatBerandaIndex pada deployment.
+
 ## Pemuatan Rekap Program — 2 Desember 2026
 Simulasi 500 peserta, empat sesi, dan 2.000 catatan kehadiran mengurangi respons awal Rekap dari 2.123.844 menjadi 300.844 byte. Tabel menampilkan 50 peserta per halaman. Pencarian dan ekspor CSV memakai seluruh ringkasan, dan rincian seorang peserta dimuat saat dibuka. Perubahan mencakup Akses.gs, Code.gs, dan Index.html. Waktu pemuatan pada GAS perlu diukur ulang.
 

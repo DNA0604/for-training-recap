@@ -1,5 +1,9 @@
 # Changelog
 
+## 6 Desember 2026 — Pemuatan login dan Beranda
+- Gunakan direktori yang sudah diperiksa saat menerbitkan sesi untuk akun Google tertaut. Gunakan kembali jadwal sesi saat menghitung status kehadiran di Beranda.
+- Tambahkan pengukuran tahap callback login, pembacaan Kehadiran dan catatan, serta peringkasan Beranda.
+
 ## 2 Desember 2026 — Pemuatan Rekap Program
 - Muat ringkasan Rekap dan tampilkan 50 peserta per halaman. Ambil rincian JP atau nilai saat diminta. Ekspor CSV tetap mencakup seluruh rekap.
 
