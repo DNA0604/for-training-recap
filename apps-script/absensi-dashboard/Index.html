@@ -1610,7 +1610,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           <p id="behaviorDefinition" class="foot"></p>
         </div>
         <div class="field">
-          <label for="behaviorTime">Waktu kejadian</label
+          <label id="behaviorTimeLabel" for="behaviorTime">Waktu kejadian</label
           ><input id="behaviorTime" type="datetime-local" step="1" required />
         </div>
         <div id="behaviorDurationField" class="field hidden">
@@ -3271,7 +3271,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             ? "\nIzin: " + r.mulai_izin + " – " + r.selesai_izin
             : "") +
           (r.kode === "TERLAMBAT_MASUK"
-            ? "\nWaktu datang efektif saat ini: " +
+            ? "\nWaktu datang pembanding: " +
               (r.waktu_datang_pembanding || "belum tersedia")
             : "") +
           (r.id_tugas ? "\nID tugas: " + r.id_tugas : "") +
@@ -3701,7 +3701,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         if (!q) {
           box.textContent =
             behaviorPeople.length +
-            " peserta sudah absen datang. Ketik nama untuk memilih.";
+            " peserta tercatat hadir. Ketik nama untuk memilih.";
           return;
         }
         const found = behaviorPeople
@@ -3709,7 +3709,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           .slice(0, 10);
         if (!found.length) {
           box.textContent =
-            "Peserta tidak ditemukan atau belum absen datang. Klik Muat Ulang Peserta setelah peserta absen.";
+            "Peserta tidak ditemukan atau belum tercatat hadir. Klik Muat Ulang Peserta setelah presensi tercatat.";
           return;
         }
         found.forEach((p) => {
@@ -3727,6 +3727,32 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           box.append(b);
         });
       }
+      function sinkronWaktuPerilaku(ubahPeserta = false) {
+        const time = $("behaviorTime");
+        const indicator = behaviorIndicators.find((i) => i.id === $("behaviorIndicator").value);
+        const participant = behaviorSelected?.peserta;
+        const late = indicator?.kode === "TERLAMBAT_MASUK";
+        const wasLate = time.dataset.terlambat === "true";
+        const manual = participant?.status_presensi_manual;
+        if (late && !wasLate) time.dataset.waktuObservasi = time.value;
+        if (late && (!wasLate || ubahPeserta)) {
+          time.value = manual ? "" : (participant?.datang_verifikasi || participant?.datang || "").replace(" ", "T");
+        }
+        if (!late && wasLate) time.value = time.dataset.waktuObservasi || "";
+        time.dataset.terlambat = String(late);
+        time.readOnly = Boolean(late && participant && !manual);
+        $("behaviorTimeLabel").textContent = late ? "Jam datang aktual" : "Waktu kejadian";
+        const mismatch = late && manual && manual !== "terlambat";
+        const explanation = late && participant
+          ? mismatch
+            ? " Indikator ini memerlukan status presensi manual Terlambat."
+            : manual
+              ? " Isi jam datang yang benar-benar tercatat. Jangan memakai potongan JP sebagai perkiraan jam datang."
+              : " Jam datang mengikuti waktu presensi efektif."
+          : "";
+        $("behaviorDefinition").textContent = (indicator?.definisi || "") + explanation;
+        $("saveBehavior").disabled = !participant || !behaviorIndicators.length || Boolean(mismatch);
+      }
       function pilihPesertaPerilaku(p) {
         if (saving || behaviorSaved || !behaviorContext) return;
         behaviorSelected = { peserta: p, id_sesi: behaviorContext.id_sesi };
@@ -3737,17 +3763,8 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           p.nama + " · " + p.unit + " · " + behaviorContext.nama;
         $("behaviorMessage").textContent =
           p.peringatan_waktu ||
-          "Peserta sudah absen datang. Catatan dapat disimpan tanpa menunggu absen pulang.";
-        $("saveBehavior").disabled = !behaviorIndicators.length;
-        const i = behaviorIndicators.find(
-          (i) => i.id === $("behaviorIndicator").value,
-        );
-        if (i && i.kode === "TERLAMBAT_MASUK")
-          $("behaviorTime").value = (
-            p.datang_verifikasi ||
-            p.datang ||
-            ""
-          ).replace(" ", "T");
+          (p.status_presensi_manual ? "Peserta tercatat hadir melalui presensi manual." : "Peserta sudah absen datang.");
+        sinkronWaktuPerilaku(true);
       }
       async function muatUlangPesertaPerilaku() {
         if (saving || behaviorSaved || !behaviorContext) return;
@@ -3765,8 +3782,12 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
                 p.id_keikutsertaan ===
                 behaviorSelected.peserta.id_keikutsertaan,
             );
-            if (p) behaviorSelected.peserta = p;
-            else {
+            if (p) {
+              const previous = behaviorSelected.peserta;
+              behaviorSelected.peserta = p;
+              sinkronWaktuPerilaku(previous.status_presensi_manual !== p.status_presensi_manual ||
+                previous.datang_verifikasi !== p.datang_verifikasi || previous.datang !== p.datang);
+            } else {
               behaviorSelected = null;
               $("saveBehavior").disabled = true;
             }
@@ -3793,13 +3814,16 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         behaviorPeople = [];
         behaviorIndicators = [];
         $("behaviorForm").reset();
+        delete $("behaviorTime").dataset.terlambat;
+        $("behaviorTime").readOnly = false;
+        $("behaviorTimeLabel").textContent = "Waktu kejadian";
         $("behaviorParticipantSearch").value = "";
         $("behaviorDurationField").classList.add("hidden");
         $("behaviorTaskField").classList.add("hidden");
         $("behaviorDuration").required = false;
         $("behaviorTask").required = false;
         $("behaviorPerson").textContent =
-          behaviorContext.nama + " · pilih peserta yang sudah absen datang";
+          behaviorContext.nama + " · pilih peserta yang tercatat hadir";
         $("behaviorMessage").textContent = "Memuat peserta dan indikator…";
         $("behaviorDefinition").textContent = "";
         $("behaviorParticipantResults").textContent = "Memuat peserta…";
@@ -3855,7 +3879,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         if (saving || behaviorSaved) return;
         if (!behaviorSelected) {
           $("behaviorMessage").textContent =
-            "Cari dan pilih peserta yang sudah absen datang.";
+            "Cari dan pilih peserta yang tercatat hadir.";
           return;
         }
         if (!behaviorPayload) {
@@ -3939,7 +3963,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         ].forEach((id) => ($(id).value = ""));
         buktiUploadState.perilaku = null;
         $("behaviorIndicator").value = "";
-        $("behaviorDefinition").textContent = "";
+        sinkronWaktuPerilaku();
         $("behaviorDurationField").classList.add("hidden");
         $("behaviorTaskField").classList.add("hidden");
         $("behaviorDuration").required = false;
@@ -4013,7 +4037,6 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         const i = behaviorIndicators.find(
           (i) => i.id === $("behaviorIndicator").value,
         );
-        $("behaviorDefinition").textContent = i ? i.definisi : "";
         const off = i && i.kode === "OFF_CAM",
           task = i && ["TUGAS_TEPAT_WAKTU", "TERLAMBAT_TUGAS"].includes(i.kode);
         $("behaviorDurationField").classList.toggle("hidden", !off);
@@ -4022,16 +4045,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         $("behaviorTask").required = Boolean(task);
         if (!off) $("behaviorDuration").value = "";
         if (!task) $("behaviorTask").value = "";
-        if (i && i.kode === "TERLAMBAT_MASUK" && behaviorSelected) {
-          const p = behaviorSelected.peserta;
-          $("behaviorTime").value = (
-            p.datang_verifikasi ||
-            p.datang ||
-            ""
-          ).replace(" ", "T");
-          $("behaviorDefinition").textContent +=
-            " Waktu kejadian mengikuti waktu datang efektif dari absensi.";
-        }
+        sinkronWaktuPerilaku();
       });
       $("sesi").addEventListener("change", () => {
         resetBehavior();

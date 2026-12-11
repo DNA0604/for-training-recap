@@ -95,3 +95,58 @@ test('evidence cannot be attached to Hadir/Terlambat/Tanpa Keterangan and forged
 test('same-ID evidence retry after row write resumes with Admin and never creates a second attendance or upload',async()=>{
  const h=await uploadFixture();let once=true;h.t.h.fault(e=>{if(once&&e.name==='Kehadiran'&&e.op==='after'){once=false;throw Error('lost proof receipt');}});assert.throws(()=>h.save(h.data),/lost proof/);h.t.h.fault(()=>{});const draft=h.call(h.admin,'muatKehadiranIndex','SES001').peserta[0].manual_pending;assert.equal(draft.id_bukti,h.result.id);h.save(draft,h.admin);assert.equal(h.drive.created(),1);assert.equal(h.t.h.records('Kehadiran').filter(r=>r.id_sesi==='SES001').length,1);assert.match(h.row().dasar_verifikasi,new RegExp(h.result.id));
 });
+
+function catatanManual(h,kode,payload={}){
+ const id='MANUAL-'+kode;
+ if(!h.t.h.records('Indikator_Perilaku').some(r=>r.id_indikator===id))
+  h.append('Indikator_Perilaku',{id_indikator:id,kode_indikator:kode,status_indikator:'aktif',jenis_indikator:'negatif'});
+ return h.call(h.staff,'simpanCatatanPerilakuIndex',{id_sesi:'SES001',id_keikutsertaan:'KST001',id_indikator:id,
+  waktu:'2026-10-20T08:25:00',keterangan:'Observasi kelas',id_permintaan:'catatan_manual_'+kode,...payload});
+}
+
+test('Catatan observasi biasa menerima kehadiran manual dan tetap memeriksa prasyarat indikator',()=>{
+ for(const status of ['hadir','terlambat']){
+  const h=fixture();
+  h.save(h.payload(status));
+  for(const kode of ['AKTIF_BERTANYA','INISIATIF','PAPARAN_PROGRES','TUGAS_TEPAT_WAKTU','TERLAMBAT_TUGAS','OFF_CAM','INDIKATOR_KHUSUS']){
+   assert.equal(catatanManual(h,kode,{id_tugas:'T-'+kode,durasi:20}).sukses,true);
+  }
+  assert.throws(()=>catatanManual(h,'OFF_CAM',{durasi:''}),/Durasi off cam/);
+  assert.throws(()=>catatanManual(h,'TERLAMBAT_TUGAS',{id_tugas:''}),/ID tugas/);
+  assert.equal(h.row().waktu_datang,'');
+ }
+ for(const status of ['sakit','izin','alpa']){
+  const h=fixture();
+  h.save(h.payload(status));
+  assert.throws(()=>catatanManual(h,'AKTIF_BERTANYA'),/tercatat hadir/);
+ }
+});
+
+test('Terlambat Masuk pada presensi manual memakai waktu aktual catatan setelah validasi',()=>{
+ const h=fixture();
+ h.save(h.payload('hadir'));
+ assert.throws(()=>catatanManual(h,'TERLAMBAT_MASUK'),/status presensi manual Terlambat/);
+ h.save(h.payload('terlambat'));
+ assert.throws(()=>catatanManual(h,'TERLAMBAT_MASUK',{waktu:''}),/jam datang aktual/);
+ assert.throws(()=>catatanManual(h,'TERLAMBAT_MASUK',{waktu:'2026-10-20T08:10:00'}),/melewati toleransi/);
+ assert.throws(()=>catatanManual(h,'TERLAMBAT_MASUK',{waktu:'2026-10-21T08:25:00'}),/berbeda dari tanggal sesi/);
+ const result=catatanManual(h,'TERLAMBAT_MASUK');
+ assert.equal(catatanManual(h,'TERLAMBAT_MASUK').id,result.id);
+ const view=h.call(h.admin,'muatCatatanPerilakuIndex','SES001').catatan.find(r=>r.id===result.id);
+ assert.equal(view.waktu_datang_pembanding,'2026-10-20 08:25:00');
+ assert.match(view.sumber,/jam datang dicatat petugas/);
+ assert.equal(h.row().waktu_datang,'');
+ assert.equal(h.row().waktu_datang_terverifikasi,'');
+ h.columns('Aturan_Penilaian',['nilai_dasar_perilaku','nomor_versi']);
+ const cfg=h.t.c.aturanPerilakuDefault_();
+ h.append('Aturan_Penilaian',{id_aturan_penilaian:'RULE-MANUAL',nilai_dasar_perilaku:cfg.nilai_dasar,bobot_perilaku:cfg.bobot,
+  konfigurasi_indikator:JSON.stringify(cfg.indikator),konfigurasi_perhitungan:JSON.stringify(cfg.perhitungan),nomor_versi:1});
+ h.t.h.patch('Program','PRG001','id_program',{id_aturan_penilaian_aktif:'RULE-MANUAL'});
+ const detail=()=>h.call(h.admin,'muatNilaiPerilakuProgramIndex','PRG001').peserta[0].detail.find(r=>r.id===result.id);
+ assert.equal(detail().status,'menunggu_validasi');
+ h.call(h.admin,'simpanValidasiPerilakuIndex',{id_catatan:result.id,versi:view.versi,keputusan:'disetujui',
+  alasan:'Jam aktual telah diperiksa',id_permintaan:'validasi_catatan_manual_terlambat'});
+ assert.equal(detail().poin,cfg.indikator.TERLAMBAT_MASUK);
+ h.save(h.payload('hadir'));
+ assert.equal(detail().status,'perlu_dilengkapi');
+});

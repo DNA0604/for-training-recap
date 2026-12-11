@@ -88,7 +88,7 @@ test('Form Monitoring mempertahankan peserta, versi izin, indikator, dan batas J
  assert.ok(active.some(p=>p.manual&&!p.manual.hadir));
  assert.deepEqual(leave.peserta,active.map(({id_keikutsertaan,nama,unit,id_kehadiran,versi})=>({id_keikutsertaan,nama,unit,id_kehadiran,versi})));
  assert.deepEqual(leave.sesi,{id_sesi:full.sesi.id_sesi,nama:full.sesi.nama,tanggal:full.sesi.tanggal,mulai:full.sesi.mulai,selesai:full.sesi.selesai});
- assert.deepEqual(behavior.peserta,active.filter(p=>p.sudah_datang).map(({id_keikutsertaan,nama,unit,datang,datang_verifikasi,peringatan_waktu})=>({id_keikutsertaan,nama,unit,datang,datang_verifikasi,peringatan_waktu})));
+ assert.deepEqual(behavior.peserta,active.filter(p=>p.sudah_datang).map(({id_keikutsertaan,nama,unit,datang,datang_verifikasi,peringatan_waktu,manual})=>({id_keikutsertaan,nama,unit,...(manual?{status_presensi_manual:manual.status}:{}),datang,datang_verifikasi,peringatan_waktu})));
  assert.deepEqual(behavior.indikator,h.call(staff,'muatCatatanPerilakuIndex','SES001').indikator);
  assert.deepEqual(get('SES001','peserta_perilaku'),{sukses:true,peserta:behavior.peserta});
  for(const mode of ['izin','form_perilaku','peserta_perilaku'])assert.throws(()=>get('SES002',mode),/AKSES_DITOLAK/);

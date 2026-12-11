@@ -2,6 +2,9 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Catatan perilaku dengan presensi manual
+Catat Perilaku menerima presensi manual Hadir atau Terlambat. Untuk Terlambat Masuk dari presensi manual Terlambat, petugas mencatat jam datang aktual pada catatan dan sistem memeriksa tanggal serta toleransi program. Sumber jam dicatat pada Catatan_Perilaku. Nilai perilaku memakai jam tersebut setelah catatan disetujui dan referensi presensi tetap sesuai. Kehadiran manual berbasis status tetap memiliki waktu scan kosong. Ganti Code.gs dan Index.html bersama dari branch fix/catatan-presensi-manual.
+
 ## Pemuatan formulir Monitoring
 Catat Izin dan Catat Perilaku memakai respons khusus pada muatKehadiranIndex. Pada simulasi 500 peserta dan empat sesi, payload izin turun dari 307.262 ke 98.643 byte dan payload awal perilaku turun dari 307.459 ke 92.696 byte. Formulir perilaku membaca Kehadiran sekali per pembukaan. Tabel Monitoring tetap memakai respons penuh. Ganti Code.gs dan Index.html bersama dari branch perf/pemuatan-form-monitoring. Durasi di GAS belum diukur.
 

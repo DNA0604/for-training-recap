@@ -1,5 +1,8 @@
 # Changelog
 
+## Catatan perilaku dengan presensi manual
+- Izinkan Catat Perilaku untuk peserta dengan status manual Hadir atau Terlambat. Terlambat Masuk dari presensi manual memakai jam datang aktual yang diisi pada catatan dan tetap memerlukan validasi.
+
 ## Pemuatan formulir Monitoring
 - Catat Izin hanya memuat daftar peserta aktif, jadwal, serta ID dan versi kehadiran. Catat Perilaku memuat indikator dan daftar peserta dalam satu permintaan.
 

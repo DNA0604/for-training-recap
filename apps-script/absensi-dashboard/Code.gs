@@ -3455,7 +3455,7 @@ function muatKehadiranIndex(idSesi,mode){
       if(!k)return [];
       const datang=k.waktu_datang_terverifikasi||k.waktu_datang,manual=statusPresensiManual_(k);
       if(!(manual?manual.hadir:datang instanceof Date&&Number.isFinite(datang.getTime())))return [];
-      return [{...p,datang:waktu(k.waktu_datang),datang_verifikasi:waktu(k.waktu_datang_terverifikasi),
+      return [{...p,...(manual?{status_presensi_manual:manual.status}:{}),datang:waktu(k.waktu_datang),datang_verifikasi:waktu(k.waktu_datang_terverifikasi),
         peringatan_waktu:peringatanWaktuKehadiran_(datang,k.waktu_pulang_terverifikasi||k.waktu_pulang,s.tanggal_sesi,zona)}];
     }).sort(urutNama);
     if(mode==='peserta_perilaku')return {sukses:true,peserta:pilihan};
@@ -3790,6 +3790,17 @@ function indikatorFormPerilakuIndex_(indikator){
   const txt=v=>String(v==null?'':v).trim();
   return indikator.filter(i=>txt(i.status_indikator).toLowerCase()==='aktif'&&txt(i.kode_indikator)!=='IZIN_SESI').map(i=>({id:txt(i.id_indikator),kode:txt(i.kode_indikator),definisi:txt(i.definisi_indikator),jenis:txt(i.jenis_indikator)}));
 }
+var SUMBER_DATANG_MANUAL_PERILAKU_='web (jam datang dicatat petugas): ';
+function waktuDatangCatatanPerilaku_(hadir,catatan){
+  if(!hadir)return null;
+  const datang=hadir.waktu_datang_terverifikasi||hadir.waktu_datang;
+  if(datang)return datang;
+  const id=String(hadir.id_kehadiran||'').trim();
+  if(id&&id===String(catatan.id_kehadiran||'').trim()&&
+     String(catatan.sumber_catatan||'').startsWith(SUMBER_DATANG_MANUAL_PERILAKU_)&&
+     statusPresensiManual_(hadir)?.terlambat)return catatan.waktu_kejadian;
+  return null;
+}
 function muatCatatanPerilakuIndex(idSesi){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatCatatanPerilakuIndex');
   wajibPemilikIndex_();idSesi=String(idSesi||'').trim();
@@ -3804,7 +3815,7 @@ function muatCatatanPerilakuIndex(idSesi){
   const hadir=tabelIndex_('Kehadiran',['id_sesi','id_keikutsertaan','waktu_datang','waktu_datang_terverifikasi']).records.filter(k=>txt(k.id_sesi)===idSesi);
   const data=tabelIndex_('Catatan_Perilaku',['id_catatan','id_sesi','id_keikutsertaan','id_indikator','waktu_kejadian','keterangan','bukti_pendukung','sumber_catatan','status_validasi','poin_diusulkan','poin_disahkan']).records.filter(c=>txt(c.id_sesi)===idSesi);
   const waktu=v=>v instanceof Date&&!isNaN(v.getTime())?Utilities.formatDate(v,zona,'yyyy-MM-dd HH:mm:ss'):txt(v);
-  return {sukses:true,zona_waktu:zona,waktu_sekarang:Utilities.formatDate(new Date(),zona,'yyyy-MM-dd HH:mm:ss'),indikator:indikatorFormPerilakuIndex_(indikator),catatan:data.map(c=>{const i=imap.get(txt(c.id_indikator))||{};const refs=hadir.filter(k=>txt(k.id_keikutsertaan)===txt(c.id_keikutsertaan));const datang=refs.length===1?(refs[0].waktu_datang_terverifikasi||refs[0].waktu_datang):null;return {id:txt(c.id_catatan),id_tugas:txt(c.id_tugas),durasi_kejadian:c.durasi_kejadian_menit===''||c.durasi_kejadian_menit==null?null:Number(c.durasi_kejadian_menit),waktu_datang_pembanding:waktu(datang),versi:versiBarisIndex_(c),alasan_validasi:txt(c.alasan_validasi),divalidasi_oleh:txt(c.divalidasi_oleh),divalidasi_pada:waktu(c.divalidasi_pada),id_keikutsertaan:txt(c.id_keikutsertaan),nama:links.get(txt(c.id_keikutsertaan))||'(relasi peserta tidak sesuai program)',indikator:txt(i.definisi_indikator)||txt(c.id_indikator),kode:txt(i.kode_indikator),jenis:txt(i.jenis_indikator),waktu:waktu(c.waktu_kejadian),keterangan:txt(c.keterangan),bukti:txt(c.bukti_pendukung),sumber:txt(c.sumber_catatan),status:txt(c.status_validasi)||'belum_divalidasi',poin:c.poin_disahkan===''||c.poin_disahkan==null?null:Number(c.poin_disahkan),mulai_izin:waktu(c.waktu_mulai_izin),selesai_izin:waktu(c.waktu_selesai_izin),durasi_izin_menit:c.waktu_mulai_izin instanceof Date&&c.waktu_selesai_izin instanceof Date&&c.waktu_selesai_izin>c.waktu_mulai_izin?(c.waktu_selesai_izin-c.waktu_mulai_izin)/60000:null,status_pengurangan_jp:txt(c.status_pengurangan_jp)};}).sort((a,b)=>b.waktu.localeCompare(a.waktu))};
+  return {sukses:true,zona_waktu:zona,waktu_sekarang:Utilities.formatDate(new Date(),zona,'yyyy-MM-dd HH:mm:ss'),indikator:indikatorFormPerilakuIndex_(indikator),catatan:data.map(c=>{const i=imap.get(txt(c.id_indikator))||{};const refs=hadir.filter(k=>txt(k.id_keikutsertaan)===txt(c.id_keikutsertaan));const datang=refs.length===1?waktuDatangCatatanPerilaku_(refs[0],c):null;return {id:txt(c.id_catatan),id_tugas:txt(c.id_tugas),durasi_kejadian:c.durasi_kejadian_menit===''||c.durasi_kejadian_menit==null?null:Number(c.durasi_kejadian_menit),waktu_datang_pembanding:waktu(datang),versi:versiBarisIndex_(c),alasan_validasi:txt(c.alasan_validasi),divalidasi_oleh:txt(c.divalidasi_oleh),divalidasi_pada:waktu(c.divalidasi_pada),id_keikutsertaan:txt(c.id_keikutsertaan),nama:links.get(txt(c.id_keikutsertaan))||'(relasi peserta tidak sesuai program)',indikator:txt(i.definisi_indikator)||txt(c.id_indikator),kode:txt(i.kode_indikator),jenis:txt(i.jenis_indikator),waktu:waktu(c.waktu_kejadian),keterangan:txt(c.keterangan),bukti:txt(c.bukti_pendukung),sumber:txt(c.sumber_catatan),status:txt(c.status_validasi)||'belum_divalidasi',poin:c.poin_disahkan===''||c.poin_disahkan==null?null:Number(c.poin_disahkan),mulai_izin:waktu(c.waktu_mulai_izin),selesai_izin:waktu(c.waktu_selesai_izin),durasi_izin_menit:c.waktu_mulai_izin instanceof Date&&c.waktu_selesai_izin instanceof Date&&c.waktu_selesai_izin>c.waktu_mulai_izin?(c.waktu_selesai_izin-c.waktu_mulai_izin)/60000:null,status_pengurangan_jp:txt(c.status_pengurangan_jp)};}).sort((a,b)=>b.waktu.localeCompare(a.waktu))};
 }
 function simpanCatatanPerilakuIndex(d){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('simpanCatatanPerilakuIndex');
@@ -3834,16 +3845,21 @@ function simpanCatatanPerilakuIndex(d){
     const audit=tabelIndex_('Riwayat_Validasi',['id_riwayat','jenis_data','id_referensi','jenis_tindakan','kolom_diubah','nilai_sebelum','nilai_sesudah','alasan_perubahan','bukti_pendukung','diubah_oleh','waktu_perubahan','id_transaksi_perubahan','status_transaksi']);
     const hadir=tabelIndex_('Kehadiran',['id_kehadiran','id_sesi','id_keikutsertaan','waktu_datang','waktu_datang_terverifikasi']).records.filter(k=>txt(k.id_sesi)===idSesi&&txt(k.id_keikutsertaan)===idIkut);
     if(hadir.length>1)throw new Error('Kehadiran duplikat; periksa spreadsheet.');
-    const datangEfektif=hadir.length&&(hadir[0].waktu_datang_terverifikasi||hadir[0].waktu_datang);
-    if(!(datangEfektif instanceof Date)||!Number.isFinite(datangEfektif.getTime()))throw new Error('Peserta harus sudah absen datang atau memiliki waktu datang terverifikasi. Tidak perlu menunggu absen pulang.');
-    if(kode==='TERLAMBAT_MASUK'){
-      const peringatan=peringatanWaktuKehadiran_(datangEfektif,null,sesi[0].tanggal_sesi,zona);if(peringatan)throw new Error(peringatan);
+    const kehadiran=hadir[0],manual=statusPresensiManual_(kehadiran);
+    const datangEfektif=kehadiran&&(kehadiran.waktu_datang_terverifikasi||kehadiran.waktu_datang);
+    const datangValid=datangEfektif instanceof Date&&Number.isFinite(datangEfektif.getTime());
+    if(!(manual?manual.hadir:datangValid))throw new Error('Catatan perilaku hanya untuk peserta yang tercatat hadir melalui QR, verifikasi waktu, atau presensi manual.');
+    const terlambat=kode==='TERLAMBAT_MASUK',dariManual=terlambat&&Boolean(manual);
+    if(dariManual&&!manual.terlambat)throw new Error('Indikator Terlambat Masuk memerlukan status presensi manual Terlambat.');
+    if(dariManual&&!txt(d.waktu))throw new Error('Isi jam datang aktual peserta pada catatan Terlambat Masuk.');
+    const waktu=terlambat&&!manual?datangEfektif:parseWaktuAbsensiManual_(txt(d.waktu).replace('T',' '),zona);
+    if(terlambat){
+      const peringatan=peringatanWaktuKehadiran_(waktu,null,sesi[0].tanggal_sesi,zona);
+      if(peringatan)throw new Error(peringatan);
       const toleransi=toleransiTerlambatPerilaku_(sesi[0].id_program);
-      const datang=hadir[0]&&(hadir[0].waktu_datang_terverifikasi||hadir[0].waktu_datang);
       const mulai=waktuJadwalJP_(sesi[0].tanggal_sesi,sesi[0].jam_mulai,zona);
-      if(!(datang instanceof Date)||!Number.isFinite(datang.getTime())||datang.getTime()-mulai<=toleransi*60000)throw new Error('Catatan terlambat hanya untuk waktu datang yang melewati toleransi '+toleransi+' menit. Periksa kehadiran terlebih dahulu.');
+      if(waktu.getTime()-mulai<=toleransi*60000)throw new Error('Catatan terlambat hanya untuk waktu datang yang melewati toleransi '+toleransi+' menit. Periksa kehadiran terlebih dahulu.');
     }
-    const waktu=kode==='TERLAMBAT_MASUK'?(hadir[0].waktu_datang_terverifikasi||hadir[0].waktu_datang):parseWaktuAbsensiManual_(txt(d.waktu).replace('T',' '),zona);
     const requestKey='PERILAKU-REQ|'+request;
     const kejadian='PERILAKU|'+Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([idSesi,idIkut,idInd,waktu.toISOString(),alasan,bukti,durasi,task]),Utilities.Charset.UTF_8).map(b=>('0'+(b&255).toString(16)).slice(-2)).join('');
     const lateKey='TERLAMBAT|'+idSesi+'|'+idIkut;
@@ -3861,7 +3877,7 @@ function simpanCatatanPerilakuIndex(d){
     }
     if(t.records.some(c=>txt(c.kunci_kejadian)===key))throw new Error(kode==='TERLAMBAT_MASUK'?'Keterlambatan peserta pada sesi ini sudah dicatat.':'Catatan dengan data yang sama sudah ada. Periksa daftar catatan.');
     if(task){const sessions=tabelIndex_('Sesi',['id_sesi','id_program']).records.filter(s=>txt(s.id_program)===txt(sesi[0].id_program));const ids=new Set(sessions.map(s=>txt(s.id_sesi)));const inds=tabelIndex_('Indikator_Perilaku',['id_indikator','kode_indikator']).records;const taskIds=new Set(inds.filter(i=>taskCodes.includes(txt(i.kode_indikator))).map(i=>txt(i.id_indikator)));if(t.records.some(c=>txt(c.id_keikutsertaan)===idIkut&&ids.has(txt(c.id_sesi))&&taskIds.has(txt(c.id_indikator))&&txt(c.id_tugas).toUpperCase()===task&&txt(c.status_validasi)!=='ditolak'))throw new Error('Tugas ini sudah memiliki catatan yang belum ditolak pada program ini. Periksa duplikat atau konflik.');}
-    const record={id_catatan:'CTP-'+Utilities.getUuid(),id_keikutsertaan:idIkut,id_sesi:idSesi,cakupan_kejadian:'sesi',id_indikator:idInd,id_kehadiran:hadir.length?txt(hadir[0].id_kehadiran):'',kunci_kejadian:key,waktu_kejadian:waktu,keterangan:alasan,bukti_pendukung:bukti,sumber_catatan:'web: '+petugas,status_validasi:'belum_divalidasi',durasi_kejadian_menit:durasi==null?'':durasi,id_tugas:task,created_at:new Date(),updated_at:new Date()};
+    const record={id_catatan:'CTP-'+Utilities.getUuid(),id_keikutsertaan:idIkut,id_sesi:idSesi,cakupan_kejadian:'sesi',id_indikator:idInd,id_kehadiran:hadir.length?txt(hadir[0].id_kehadiran):'',kunci_kejadian:key,waktu_kejadian:waktu,keterangan:alasan,bukti_pendukung:bukti,sumber_catatan:(dariManual?SUMBER_DATANG_MANUAL_PERILAKU_:'web: ')+petugas,status_validasi:'belum_divalidasi',durasi_kejadian_menit:durasi==null?'':durasi,id_tugas:task,created_at:new Date(),updated_at:new Date()};
     const aSheet=ss.getSheetByName('Riwayat_Validasi'),cSheet=ss.getSheetByName('Catatan_Perilaku');
     function tulisAudit(status){const a={id_riwayat:'RV-'+Utilities.getUuid(),jenis_data:'Catatan_Perilaku',id_referensi:record.id_catatan,jenis_tindakan:'tambah_catatan_perilaku',kolom_diubah:JSON.stringify(Object.keys(record)),nilai_sebelum:'null',nilai_sesudah:JSON.stringify(record),alasan_perubahan:'Pencatatan observasi; poin belum ditetapkan.',bukti_pendukung:bukti,diubah_oleh:petugas,waktu_perubahan:new Date(),id_transaksi_perubahan:requestKey,status_transaksi:status};aSheet.appendRow(audit.header.map(h=>a[h]===undefined?'':a[h]));SpreadsheetApp.flush();}
     tulisAudit('PENDING');
@@ -4021,7 +4037,7 @@ function muatNilaiPerilakuProgramIndex(idProgram){
   const zona=databasePelatihan_().getSpreadsheetTimeZone();const hasil=ikut.map(k=>{
     const id=txt(k.id_keikutsertaan),notes=c.filter(r=>txt(r.id_keikutsertaan)===id&&sm.has(txt(r.id_sesi))&&sesuaiJenjang_(sm.get(txt(r.id_sesi)),k)).map(r=>{
       const s=sm.get(txt(r.id_sesi)),h=hadir.filter(h=>txt(h.id_sesi)===txt(r.id_sesi)&&txt(h.id_keikutsertaan)===id);let terlambat=null;
-      try{const d=h.length===1&&(h[0].waktu_datang_terverifikasi||h[0].waktu_datang);if(d instanceof Date&&Number.isFinite(d.getTime())&&!peringatanWaktuKehadiran_(d,null,s.tanggal_sesi,zona))terlambat=Math.max(0,(d.getTime()-waktuJadwalJP_(s.tanggal_sesi,s.jam_mulai,zona))/60000);}catch(ignored){}
+      try{const d=h.length===1&&waktuDatangCatatanPerilaku_(h[0],r);if(d instanceof Date&&Number.isFinite(d.getTime())&&!peringatanWaktuKehadiran_(d,null,s.tanggal_sesi,zona))terlambat=Math.max(0,(d.getTime()-waktuJadwalJP_(s.tanggal_sesi,s.jam_mulai,zona))/60000);}catch(ignored){}
       return {id:txt(r.id_catatan),id_sesi:txt(r.id_sesi),kode:im.get(txt(r.id_indikator))||txt(r.id_indikator),status:txt(r.status_validasi),urutan:r.waktu_kejadian instanceof Date?r.waktu_kejadian.getTime():NaN,waktu:r.waktu_kejadian instanceof Date?formatTanggalBacaan_(r.waktu_kejadian,zona,'yyyy-MM-dd HH:mm:ss'):txt(r.waktu_kejadian),keterangan:txt(r.keterangan),durasi:r.durasi_kejadian_menit===''||r.durasi_kejadian_menit==null?null:Number(r.durasi_kejadian_menit),id_tugas:txt(r.id_tugas),terlambat:terlambat,transaksi_tertunda:pending.has('Catatan_Perilaku|'+txt(r.id_catatan))||h.some(h=>pending.has('Kehadiran|'+txt(h.id_kehadiran)))};
     });
     return Object.assign({id_keikutsertaan:id,nama:names.get(txt(k.id_peserta))||'(peserta tidak ditemukan)',unit:txt(k.unit_kerja_saat_pelatihan),jumlah_catatan:notes.length},hitungNilaiPerilakuPeserta_(notes,aturan.cfg));
