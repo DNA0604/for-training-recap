@@ -38,3 +38,7 @@ Setel variabel untuk jenis deployment yang akan diuji, lalu deploy. Buka domain 
 - Masuk dengan Admin dan Petugas Kelas atau Pengajar yang ada di salinan. Bandingkan program dan agenda dengan Beranda GAS masing-masing akun.
 - Klik Keluar, lalu pastikan Beranda kembali meminta login.
 - Catat waktu sampai halaman tampil dan total waktu sampai ringkasan terlihat. Bandingkan dengan log `muatBerandaIndex` pada GAS salinan.
+
+### Ukur waktu pemuatan Beranda
+
+Gunakan `VercelUji.gs` dan deployment Vercel terbaru dari branch ini. Saat login aktif, buka **Network** pada alat pengembang browser lalu muat ulang Beranda. Pilih permintaan `/api/beranda` dan lihat header respons **Server-Timing**. Nilai `vercel_gas` adalah durasi panggilan dari Vercel sampai respons GAS selesai dibaca, termasuk pengalihan Google. Nilai `gas` adalah waktu kerja di dalam handler GAS, termasuk pemeriksaan konfigurasi dan sesi. Selisihnya memperkirakan waktu di luar handler GAS. Kolom **Time** di Network juga mencakup perjalanan antara browser dan Vercel. Ulangi dengan akun yang sama agar hasil dapat dibandingkan.

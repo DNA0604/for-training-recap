@@ -76,6 +76,7 @@ test('Login Vercel memakai akun tertaut, membatasi data menurut peran, dan menga
   assert.equal(attempt.finish().sukses, false);
   const data = h.send('beranda', { token: session.token });
   assert.equal(data.sukses, true);
+  assert.ok(Number.isSafeInteger(data.durasi_gas_ms) && data.durasi_gas_ms >= 0);
   assert.deepEqual(data.program.map(p => p.id), ['PRG001']);
   assert.ok(!JSON.stringify(data).includes('SECRET-'));
   assert.throws(() => h.call({ token: session.token }, 'muatBerandaIndex'), /SESI_DIPERLUKAN/);

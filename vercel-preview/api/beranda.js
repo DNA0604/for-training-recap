@@ -5,13 +5,19 @@ export default async function handler(req, res) {
   const token = readCookie(req, sessionCookie);
   if (!/^[a-f0-9]{64}$/i.test(token)) return res.status(401).json({ sukses: false });
   try {
+    const start = performance.now();
     const r = await callGas('beranda', { token });
+    const duration = Math.round(performance.now() - start);
     if (r.kode === 'SESI_DIPERLUKAN') {
       res.setHeader('Set-Cookie', cookie(sessionCookie, '', 0));
       return res.status(401).json({ sukses: false });
     }
     if (!r.sukses) return res.status(502).json({ sukses: false });
-    return res.status(200).json(r);
+    const { durasi_gas_ms: gasDuration, ...data } = r;
+    const timing = [`vercel_gas;dur=${duration}`];
+    if (Number.isSafeInteger(gasDuration) && gasDuration >= 0) timing.push(`gas;dur=${gasDuration}`);
+    res.setHeader('Server-Timing', timing.join(', '));
+    return res.status(200).json(data);
   } catch {
     return res.status(502).json({ sukses: false });
   }

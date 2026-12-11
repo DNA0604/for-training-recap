@@ -7,6 +7,8 @@ Branch feat/vercel-tahap-2 menambahkan jembatan bertanda tangan untuk login Goog
 
 Pengguna mengonfirmasi deployment Vercel tahap 2 dapat dibuka dan pemuatan ulang Beranda setelah keluar tetap meminta login. Perbandingan data antarperan dan pengukuran durasi di deployment belum dilaporkan.
 
+Respons Beranda uji yang berhasil memuat header `Server-Timing` dengan durasi kerja GAS dan durasi panggilan dari Vercel ke GAS. Pengukuran membutuhkan VercelUji.gs dan deployment Vercel yang terbaru.
+
 Setelah login native salinan diuji, pasang Code.gs dari branch tahap 2. Jika VercelUji.gs terpasang, halaman browser pada deployment GAS diganti dengan pesan singkat dan lalu lintas aplikasi masuk melalui API bertanda tangan dari Vercel. Konfigurasi OAuth kosong tetap menahan akses API.
 
 Pada spreadsheet salinan yang sudah memiliki struktur Jenjang tetapi belum memiliki status migrasi, panel **Persiapan Struktur Jenjang** memeriksa header saat dibuka. Pemilik dapat memilih **Verifikasi Struktur Salinan** untuk memeriksa relasi dan transaksi. Panel menyimpan status untuk ID spreadsheet salinan setelah pemeriksaan lolos. Jika pemeriksaan menemukan masalah, panel menampilkan jumlah dan sepuluh contoh beserta nomor barisnya. File pemasangan adalah Jenjang.gs.

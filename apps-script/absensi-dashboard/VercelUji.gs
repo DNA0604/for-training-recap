@@ -16,6 +16,7 @@ function oauthVercelUji_(){
 }
 function hasilVercelUji_(r){return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);}
 function doPost(e){
+  const mulai=Date.now();
   try{
     const input=e?.postData?.contents;
     if(typeof input!=='string'||input.length>8000)return hasilVercelUji_({sukses:false,kode:'DITOLAK'});
@@ -42,7 +43,7 @@ function doPost(e){
       if(!/^[a-f0-9]{64}$/i.test(token||''))return hasilVercelUji_({sukses:false,kode:'SESI_DIPERLUKAN'});
       if(aksi==='keluar')return hasilVercelUji_(keluarAplikasiPanitia(token));
       const r=panggilAplikasiPanitia({token,nama:'muatBerandaIndex',args:[]});
-      return hasilVercelUji_({sukses:r.sukses,ringkasan:r.ringkasan,program:r.program,agenda:r.agenda});
+      return hasilVercelUji_({sukses:r.sukses,ringkasan:r.ringkasan,program:r.program,agenda:r.agenda,durasi_gas_ms:Date.now()-mulai});
     }finally{jembatanVercelAktif_='';}
   }catch(e){
     const message=String(e?.message||'');
