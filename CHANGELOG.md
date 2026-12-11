@@ -1,5 +1,9 @@
 # Changelog
 
+## 11 Desember 2026 — Daftar ulang akun dan akses Google
+- Siapkan tautan OAuth saat halaman pendaftaran dimuat agar Daftar dengan Google langsung membuka pemilihan akun.
+- Izinkan akun berstatus dihapus mendaftar ulang dengan identitas Google dan ID pengguna yang sama. Aktifkan peran utama terakhir. Penugasan dan peran tambahan lama perlu diberikan kembali.
+
 ## 11 Desember 2026 — Pemuatan pendaftaran akun
 - Gunakan satu pembacaan awal Riwayat_Akses dalam lock pendaftaran mandiri. Verifikasi akun dan jurnal setelah penyimpanan tetap membaca data terbaru.
 

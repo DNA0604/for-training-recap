@@ -308,6 +308,8 @@ test('Nonaktifkan lalu hapus akun dari direktori tanpa menghilangkan audit atau 
   assert.equal(c.muatSesiAplikasiPanitia(staff.token).sukses,true);
   const first=found();
   assert.equal(first.boleh_ubah_status,true);
+  app(admin,'aturPeranTambahanPanitia',{id:u.id,peran:'admin_pelatihan',status:'aktif',versi:first.versi_peran,
+    id_permintaan:'uji_peran_tambahan_sebelum_ulang'});
   assert.throws(()=>change(request(first,'dihapus')),/Nonaktifkan akun/);
   const nonaktif=request(first,'nonaktif');
   change(nonaktif);
@@ -325,12 +327,29 @@ test('Nonaktifkan lalu hapus akun dari direktori tanpa menghilangkan audit atau 
   const removed=t.access.records('Pengguna').find(a=>a.id_pengguna===u.id);
   assert.equal(removed.status,'dihapus');
   assert.equal(removed.google_sub,'998877665544332211001');
-  assert.throws(()=>login('petugas@gmail.com','998877665544332211001'),/sudah dihapus/);
-  assert.throws(()=>call(reactivation,'ajukanReaktivasi',{id_permintaan:'uji_reaktivasi_dihapus'}),/sudah dihapus/);
+  assert.throws(()=>login('petugas@gmail.com','998877665544332211099'),/Identitas Google berbeda/);
+  const ulang=login('petugas@gmail.com','998877665544332211001');
+  assert.equal(ulang.jenis,'daftar_ulang');
+  assert.equal(ulang.peran,'petugas_kelas');
+  assert.throws(()=>call(reactivation,'ajukanReaktivasi',{id_permintaan:'uji_reaktivasi_dihapus'}),/Status akun berubah/);
   assert.throws(()=>app(admin,'simpanPenggunaPanitia',{
     id:u.id,versi:c.hashAkses_(JSON.stringify(removed)),nama:removed.nama,email:removed.email_google,
     peran:removed.peran,status:'aktif',id_permintaan:'uji_edit_akun_dihapus'
   }),/sudah dihapus/);
   assert.deepEqual(t.access.records('Riwayat_Akses').filter(r=>r.id_target===u.id&&r.status_transaksi==='SELESAI')
     .slice(-2).map(r=>r.aksi),['nonaktifkan_pengguna','hapus_pengguna']);
+  assert.throws(()=>call(ulang,'daftarAksesMandiri',{peran:'admin_pelatihan'}),/peran utama terakhir/);
+  const restored=call(ulang,'daftarAksesMandiri');
+  const session=plain(c.muatSesiAplikasiPanitia(restored.token));
+  assert.equal(session.id,u.id);
+  assert.equal(session.peran,'petugas_kelas');
+  assert.deepEqual(session.peran_tersedia,['petugas_kelas']);
+  assert.deepEqual(session.jenjang,[]);
+  assert.deepEqual(plain(c.muatSesiAplikasiPanitia(restored.token)).jenjang,[]);
+  assert.throws(()=>c.muatSesiAplikasiPanitia(staff.token),/SESI_BERAKHIR/);
+  assert.throws(()=>app(restored,'muatKehadiranIndex','SES001'),/AKSES_DITOLAK/);
+  const oldAssignment=load().penugasan.find(p=>p.pengguna===u.id);
+  assert.equal(oldAssignment.status,'nonaktif');
+  app(admin,'simpanPenugasanPanitia',{...oldAssignment,status:'aktif',id_permintaan:'uji_ulang_tetapkan_jenjang'});
+  assert.equal(app(restored,'muatKehadiranIndex','SES001').sukses,true);
 });

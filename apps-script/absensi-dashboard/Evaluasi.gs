@@ -69,8 +69,10 @@ function namaPengajarRingkasan_(sesi){
  const a=petaPengajarSesi_().get(teksAkses_(sesi.id_sesi));
  return a&&a.status==='aktif'&&a.id_program===teksAkses_(sesi.id_program)&&a.id_jenjang===teksAkses_(sesi.id_jenjang)?daftarPengajarSesi_(a).map(t=>teksAkses_(t.nama_pengajar)).filter(Boolean).join(', ')||'Belum ditetapkan':'Belum ditetapkan';
 }
-function sesiPengajarAktif_(uid){
- const map=petaPengajarSesi_(),ss=databaseAkses_().getSheetByName('Sesi');if(!ss)return [];const values=ss.getDataRange().getValues(),h=values[0].map(teksAkses_);if(!['id_sesi','id_program','id_jenjang','nama_sesi'].every(k=>h.includes(k)))throw Error('Struktur sesi/Jenjang belum siap.');const seen=new Set();
+function sesiPengajarAktif_(uid,sejakDaftarUlang){
+ const baru=sejakDaftarUlang?(konfigurasiEvaluasi_()?tabelEvaluasi_('Pengajar_Sesi').records
+   .filter(r=>new Date(r.waktu).getTime()>sejakDaftarUlang):[]):undefined;
+ const map=petaPengajarSesi_(baru),ss=databaseAkses_().getSheetByName('Sesi');if(!ss)return [];const values=ss.getDataRange().getValues(),h=values[0].map(teksAkses_);if(!['id_sesi','id_program','id_jenjang','nama_sesi'].every(k=>h.includes(k)))throw Error('Struktur sesi/Jenjang belum siap.');const seen=new Set();
  return values.slice(1).filter(r=>r.some(v=>v!==''&&v!=null)).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]]))).filter(s=>{const id=teksAkses_(s.id_sesi);if(seen.has(id))throw Error('ID sesi duplikat.');seen.add(id);const a=map.get(id);return !sesiDibatalkan_(s)&&daftarPengajarSesi_(a).some(t=>t.id_pengajar===uid)&&a.id_program===teksAkses_(s.id_program)&&a.id_jenjang===teksAkses_(s.id_jenjang);}).map(s=>({id_sesi:teksAkses_(s.id_sesi),id_program:teksAkses_(s.id_program),id_jenjang:teksAkses_(s.id_jenjang),nama:teksAkses_(s.nama_sesi)}));
 }
 function pengajarTerdaftar_(uid){const dir=direktoriAkses_(bukuAkses_()),u=dir.pengguna.records.find(r=>r.data.id_pengguna===uid);if(!u||!peranEfektifAkses_(dir,u.data).includes('pengajar')||u.data.status!=='aktif')throw Error('Pilih akun Pengajar aktif yang telah didaftarkan.');return u.data;}

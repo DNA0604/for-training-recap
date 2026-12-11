@@ -31,3 +31,27 @@ test('reasonless assignment retains automatic audit and an identical retry creat
 test('summary stays available without an evaluation configuration and never grants orphan assignments',()=>{
  const h=pengajarHarness();h.t.c.PropertiesService.getScriptProperties().deleteProperty(h.t.c.kunciEvaluasi_());assert.equal(h.call(h.staff,'muatKehadiranIndex','SES001').sesi.nama_pengajar,'Belum ditetapkan');
 });
+
+test('Pengajar yang daftar ulang memerlukan penugasan sesi baru',()=>{
+ const {t,admin,call,guru,teacher,assign,asOwner}=pengajarHarness(),{c}=t;
+ asOwner();c.siapkanFondasiAksesPanitia({konfirmasi:true});c.aktifkanCacheOtorisasiPanitia();
+ const account=()=>call(admin,'muatManajemenAksesPanitia').pengguna.find(u=>u.id===guru.id);
+ const setStatus=status=>call(admin,'ubahStatusPenggunaPanitia',{id:guru.id,versi:account().versi,status,id_permintaan:'uji_daftar_ulang_guru_'+status});
+ const previous=call(admin,'muatKelolaPengajar').penugasan.find(p=>p.id_sesi==='SES001');
+ setStatus('nonaktif');setStatus('dihapus');
+ const start=c.mulaiPermohonanAksesPanitia();
+ const nonce=JSON.parse(t.cache.get('GOOGLE-AKSES|'+start.state)).nonce;
+ t.provider({profile:{email:'guru.satu@test.invalid',sub:'992233445566778899001',name:'Pengajar Satu'},claims:{nonce}});
+ const user=c.selesaikanCallbackLoginPanitia({state:start.state,code:'test_code',browser_key:start.browser_key});
+ assert.equal(user.jenis,'daftar_ulang');
+ const restored=c.panggilPemohon({nama:'daftarAksesMandiri',data:{},token:user.token_pemohon,browser_key:start.browser_key});
+ const identity=()=>c.muatSesiAplikasiPanitia(restored.token);
+ assert.equal(identity().id,guru.id);
+ assert.equal(identity().sesi.length,0);
+ assert.equal(identity().sesi.length,0);
+ assert.throws(()=>call(restored,'muatEvaluasiPesertaSesi','SES001'),/AKSES_DITOLAK/);
+ assert.throws(()=>c.muatSesiAplikasiPanitia(teacher.token),/SESI_BERAKHIR/);
+ assert.equal(call(admin,'muatKelolaPengajar').penugasan.find(p=>p.id_sesi==='SES001').versi,previous.versi);
+ assert.equal(assign('SES001',guru.id,'uji_tetapkan_pengajar_ulang',previous.versi).sukses,true);
+ assert.equal(identity().sesi[0].id_sesi,'SES001');
+});
