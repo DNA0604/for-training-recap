@@ -78,12 +78,23 @@ test('Login Vercel memakai akun tertaut, membatasi data menurut peran, dan menga
   const session = attempt.finish();
   assert.equal(session.sukses, true);
   assert.equal(attempt.finish().sukses, false);
+  const native = h.call(h.staff, 'muatBerandaIndex');
+  const c = h.t.c, read = c.nilaiSheetPermintaan_;
+  const sheets = [];
+  c.nilaiSheetPermintaan_ = (sheet, ...args) => {
+    sheets.push(sheet.getName());
+    return read(sheet, ...args);
+  };
   const reads = h.t.calls.length;
   const data = h.send('beranda', { token: session.token });
   assert.deepEqual(h.t.calls.slice(reads), [h.t.h.ss.getId(), h.t.bookId]);
   assert.equal(data.sukses, true);
   assert.ok(Number.isSafeInteger(data.durasi_gas_ms) && data.durasi_gas_ms >= 0);
   assert.deepEqual(data.program.map(p => p.id), ['PRG001']);
+  for (const key of ['ringkasan', 'program', 'agenda']) assert.deepEqual(data[key], native[key]);
+  assert.ok(sheets.includes('Sesi'));
+  assert.ok(!sheets.includes('Kehadiran'));
+  assert.ok(!sheets.includes('Catatan_Perilaku'));
   assert.ok(!JSON.stringify(data).includes('SECRET-'));
   assert.throws(() => h.call({ token: session.token }, 'muatBerandaIndex'), /SESI_DIPERLUKAN/);
   assert.equal(h.send('beranda', { token: h.staff.token }).sukses, false);

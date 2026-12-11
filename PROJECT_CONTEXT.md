@@ -11,6 +11,8 @@ Respons Beranda uji yang berhasil memuat header `Server-Timing` dengan durasi ke
 
 Pengguna mengukur pemuatan Beranda 13.770 ms, dengan durasi panggilan 13.479 ms dan waktu kerja GAS 8.866 ms. Perubahan di VercelUji.gs memakai ulang koneksi spreadsheet selama satu permintaan. Dalam simulasi web app tanpa spreadsheet aktif, pembukaan spreadsheet utama turun dari 3 ke 1 untuk Beranda, dari 6 ke 1 untuk memulai login, dan dari 24 ke 1 untuk callback. Durasi setelah perubahan belum diukur di deployment.
 
+Setelah pemasangan, pengguna mengukur 11.130 ms dari browser, 10.305 ms untuk panggilan Vercel, dan 7.341 ms untuk kerja GAS. Perubahan berikutnya di Code.gs melewati pembacaan Kehadiran dan Catatan_Perilaku serta penyusunan navigasi GAS pada permintaan Beranda bertanda tangan dari Vercel. Ringkasan, daftar program, dan agenda diuji setara dengan jalur GAS untuk akun dengan cakupan yang sama. Durasi terbaru menunggu pengukuran ulang di deployment.
+
 Setelah login native salinan diuji, pasang Code.gs dari branch tahap 2. Jika VercelUji.gs terpasang, halaman browser pada deployment GAS diganti dengan pesan singkat dan lalu lintas aplikasi masuk melalui API bertanda tangan dari Vercel. Konfigurasi OAuth kosong tetap menahan akses API.
 
 Pada spreadsheet salinan yang sudah memiliki struktur Jenjang tetapi belum memiliki status migrasi, panel **Persiapan Struktur Jenjang** memeriksa header saat dibuka. Pemilik dapat memilih **Verifikasi Struktur Salinan** untuk memeriksa relasi dan transaksi. Panel menyimpan status untuk ID spreadsheet salinan setelah pemeriksaan lolos. Jika pemeriksaan menemukan masalah, panel menampilkan jumlah dan sepuluh contoh beserta nomor barisnya. File pemasangan adalah Jenjang.gs.

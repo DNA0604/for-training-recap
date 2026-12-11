@@ -4835,17 +4835,19 @@ function muatDaftarIzinIndex(idSesi){
 function muatBerandaIndex() {
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatBerandaIndex');
   wajibPemilikIndex_();
+  // The signed bridge returns the summary, programs and agenda. Follow-up indicators are only used by the GAS page.
+  const berandaVercel = typeof jembatanVercelAktif_ !== 'undefined' && jembatanVercelAktif_ === 'vercel_uji';
   const zona = databasePelatihan_().getSpreadsheetTimeZone();
   const data = {
     program: tabelIndex_('Program', ['id_program','nama_program','kategori_pelatihan','jenjang','tanggal_mulai','tanggal_selesai','status_program']).records.map(p=>Object.assign({},p,{jenjang:typeof namaJenjangProgram_==='function'?namaJenjangProgram_(p.id_program,p.jenjang):p.jenjang})),
     peserta: tabelIndex_('Peserta', ['id_peserta']).records,
     ikut: tabelIndex_('Keikutsertaan', ['id_keikutsertaan','id_program','id_peserta','status_keikutsertaan']).records,
     sesi: tabelIndex_('Sesi', ['id_sesi','id_program','nama_sesi','tanggal_sesi','jam_mulai','jam_selesai']).records,
-    hadir: ukurTahap_('beranda_baca_kehadiran',()=>tabelIndex_('Kehadiran', ['id_kehadiran','id_sesi','id_keikutsertaan','waktu_datang','waktu_pulang','waktu_datang_terverifikasi','waktu_pulang_terverifikasi']).records),
-    catatan: ukurTahap_('beranda_baca_catatan',()=>tabelIndex_('Catatan_Perilaku', ['id_catatan','id_keikutsertaan','id_sesi','status_validasi']).records)
+    hadir: berandaVercel ? [] : ukurTahap_('beranda_baca_kehadiran',()=>tabelIndex_('Kehadiran', ['id_kehadiran','id_sesi','id_keikutsertaan','waktu_datang','waktu_pulang','waktu_datang_terverifikasi','waktu_pulang_terverifikasi']).records),
+    catatan: berandaVercel ? [] : ukurTahap_('beranda_baca_catatan',()=>tabelIndex_('Catatan_Perilaku', ['id_catatan','id_keikutsertaan','id_sesi','status_validasi']).records)
   };
   const result = ukurTahap_('beranda_ringkas',()=>ringkasBeranda_(typeof saringBerandaPanitia_==='function'?saringBerandaPanitia_(data):data, Date.now(), zona));
-  result.navigasi = navigasiPelatihan_();
+  if(!berandaVercel)result.navigasi = navigasiPelatihan_();
   return result;
 }
 
