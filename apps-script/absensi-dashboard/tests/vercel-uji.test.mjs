@@ -55,6 +55,17 @@ test('Jembatan Vercel memerlukan konfigurasi salinan dan permintaan autentik', (
   assert.equal(h.send('beranda', {}).kode, 'SESI_DIPERLUKAN');
 });
 
+test('Pemasangan jembatan menutup halaman GAS meski konfigurasi belum tersedia', () => {
+  const h = setup(), c = h.t.c;
+  c.HtmlService = new Proxy({}, { get() { throw Error('Halaman GAS seharusnya tertutup.'); } });
+  for (const parameter of [{}, {page:'ajukan-akses'}, {page:'uji-login'}, {page:'akses'}, {absen:'qr'}, {state:'AKS-'+'a'.repeat(64),code:'uji'}]) {
+    const r = c.doGet({ parameter });
+    assert.equal(r.content, 'Backend uji Monitoring Pelatihan. Buka halaman masuk di Vercel.');
+  }
+  h.configure();
+  assert.equal(h.send('masuk').sukses, true);
+});
+
 test('Login Vercel memakai akun tertaut, membatasi data menurut peran, dan mengakhiri sesi', () => {
   const h = setup();
   h.configure();

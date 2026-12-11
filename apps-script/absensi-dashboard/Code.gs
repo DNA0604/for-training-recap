@@ -24,6 +24,11 @@ function databasePelatihan_(){
   throw Error('Database pelatihan tidak tersedia pada konteks ini.');
 }
 function doGet(e) {
+  // The Vercel test deployment serves only the signed bridge through doPost.
+  if (typeof konfigurasiVercelUji_ === 'function') {
+    return ContentService.createTextOutput('Backend uji Monitoring Pelatihan. Buka halaman masuk di Vercel.');
+  }
+
   const parameter =
     e && e.parameter ? e.parameter : {};
 

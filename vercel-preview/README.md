@@ -20,7 +20,8 @@ Frontend Vercel masuk dengan Google dan memuat Beranda dari salinan Google Apps 
 }
 ```
 
-Perbarui versi deployment salinan. Jalankan sebagai pemilik agar GAS dapat membaca spreadsheet salinan. Endpoint perlu dapat dijangkau dari server Vercel melalui URL `/exec` tanpa redirect login Google pada permintaan server. Jalur JSON memverifikasi tanda tangan dan hanya menerima operasi masuk, callback, Beranda, dan keluar. Mode login panitia harus aktif.
+6. Setelah login native salinan berhasil, pasang **Code.gs** terbaru dari branch tahap 2. Dengan **VercelUji.gs** terpasang, halaman browser GAS menampilkan pesan **Backend uji Monitoring Pelatihan. Buka halaman masuk di Vercel.** Menu pemilik di spreadsheet tetap tersedia.
+7. Perbarui versi deployment salinan dengan **Execute as Me** dan **Only myself**. Buka URL GAS salinan untuk memeriksa pesan tersebut. Setelah isi salinan ditinjau, edit deployment uji yang sama dan pilih **Anyone** agar server Vercel dapat menghubungi API. API memverifikasi tanda tangan dan menerima operasi masuk, callback, Beranda, dan keluar. Mode login panitia harus aktif.
 
 ## Siapkan proyek Vercel tahap 2
 

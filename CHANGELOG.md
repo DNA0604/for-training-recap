@@ -10,6 +10,7 @@ Pemeriksaan mengabaikan baris yang seluruh hasil selnya kosong, termasuk hasil k
 
 ## Integrasi login dan Beranda Vercel tahap 2
 - Tambahkan jembatan GAS untuk login Google, Beranda baca-saja, dan keluar. Aktifkan melalui konfigurasi pada salinan GAS.
+- Deployment uji dengan Code.gs dan VercelUji.gs menampilkan pesan singkat pada URL GAS dan menerima API bertanda tangan dari server Vercel.
 
 ## Prototipe frontend Vercel
 - Tambahkan halaman masuk demonstrasi, Beranda responsif, dan fungsi API berisi data simulasi pada folder vercel-preview.
