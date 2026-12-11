@@ -1,0 +1,112 @@
+:root {
+  font: 16px/1.5 "Avenir Next", "Segoe UI", Arial, sans-serif;
+  color: #192e50;
+  background: #eff3f8;
+  --navy: #1d365d;
+  --muted: #4e617b;
+  --line: #dbe4f0;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, h1, h2, h3, p, ul { margin: 0; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid #4386b9; outline-offset: 3px; }
+h1, h2, h3 { line-height: 1.18; }
+
+.login {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: clamp(1.25rem, 4vw, 3.4rem) min(6vw, 6rem);
+  background: linear-gradient(90deg, #102746ee 10%, #182f50b5 60%, #182f5066), url("/assets/gedung-komdigi.jpg") center 35% / cover;
+  color: #fff;
+}
+
+.brand { display: flex; align-items: center; gap: .8rem; }
+.brand img { flex: none; border-radius: .75rem; background: white; padding: .25rem; object-fit: contain; }
+.brand p { font-weight: 700; line-height: 1.25; }
+.brand small { display: block; margin-top: .3rem; font-size: .77rem; font-weight: 400; }
+
+.login-content {
+  align-self: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
+  gap: clamp(2rem, 9vw, 9rem);
+  align-items: center;
+  max-width: 76rem;
+  width: 100%;
+  margin-inline: auto;
+  padding-block: 3rem;
+}
+
+.login-intro h1 { font-size: clamp(2.25rem, 5.1vw, 5rem); letter-spacing: -.048em; }
+.login-intro p { max-width: 26rem; margin-top: 1rem; color: #e4edf7; font-size: clamp(1rem, 1.6vw, 1.2rem); }
+.login-card {
+  color: #192e50;
+  background: #fff;
+  border: 1px solid #e6edf5;
+  border-radius: 1.5rem;
+  padding: clamp(1.4rem, 4vw, 2.35rem);
+  box-shadow: 0 24px 65px #10274646;
+}
+.demo-label {
+  display: inline-block;
+  padding: .35rem .65rem;
+  border-radius: .5rem;
+  background: #edf4fc;
+  color: #294d73;
+  font-size: .77rem;
+  font-weight: 700;
+}
+.login-card h2 { margin-top: 1.25rem; font-size: clamp(1.65rem, 3vw, 2.25rem); letter-spacing: -.04em; }
+.login-card p { margin-top: .65rem; color: var(--muted); }
+.primary, .secondary {
+  min-height: 44px;
+  border-radius: .7rem;
+  padding: .7rem .95rem;
+  font-weight: 650;
+}
+.primary { border: 1px solid var(--navy); background: var(--navy); color: white; }
+.primary:hover { background: #294778; }
+.login-card .primary { display: flex; justify-content: space-between; width: 100%; margin-top: 1.5rem; }
+.secondary { border: 1px solid var(--line); background: white; color: var(--navy); }
+.secondary:hover { background: #edf4fc; }
+
+.frame { width: min(71rem, 100% - 2.5rem); margin-inline: auto; }
+.dashboard-header { background: #fff; border-bottom: 1px solid var(--line); }
+.header-inner { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: 1rem; }
+.dashboard .brand small { color: var(--muted); }
+.dashboard-main { padding-block: clamp(1.5rem, 5vw, 3.25rem) 3rem; }
+.home-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .7rem; }
+.home-heading h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -.045em; }
+.home-heading p { color: var(--muted); margin-top: .3rem; }
+.view-tabs { display: flex; gap: 1.25rem; margin-block: 1.5rem; border-bottom: 1px solid var(--line); }
+.view-tabs button { min-height: 44px; padding: .55rem .15rem; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--muted); }
+.view-tabs button[aria-current] { border-bottom-color: var(--navy); color: var(--navy); font-weight: 700; }
+.statistics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; margin-bottom: 1rem; }
+.statistics:empty { display: none; }
+.metric, .card { background: #fff; border: 1px solid var(--line); border-radius: 1.05rem; padding: clamp(1rem, 3vw, 1.4rem); }
+.metric:first-child { background: var(--navy); color: #fff; }
+.metric strong { display: block; font-size: clamp(1.65rem, 3.5vw, 2.35rem); letter-spacing: -.055em; }
+.metric span { color: var(--muted); font-size: .88rem; }
+.metric:first-child span { color: #dce9fc; }
+.card h2 { margin-bottom: .7rem; font-size: 1.25rem; }
+.agenda, .programs { list-style: none; padding: 0; }
+.agenda li, .programs li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .55rem 1rem; padding-block: .9rem; }
+.agenda li + li, .programs li + li { border-top: 1px solid var(--line); }
+.agenda h3, .programs h3 { font-size: 1rem; }
+.agenda p, .programs p, .agenda time { margin-top: .3rem; color: var(--muted); font-size: .88rem; }
+.programs .status { flex: none; }
+.load-message { margin-bottom: .7rem; color: var(--muted); }
+#retry { margin-bottom: 1rem; }
+
+@media (max-width: 740px) {
+  .login-content { grid-template-columns: 1fr; gap: 1.75rem; padding-block: 2rem; }
+  .login { background-image: linear-gradient(#102746a9, #172f51 86%), url("/assets/gedung-komdigi.jpg"); }
+  .login-card { width: min(100%, 29rem); }
+  .frame { width: calc(100% - 1.75rem); }
+  .header-inner { flex-wrap: wrap; }
+  .statistics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Monitoring Pelatihan Pegawai</title>
+  <link rel="icon" href="/assets/komdigi.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main class="login" id="login" hidden>
+    <header class="brand login-brand">
+      <img src="/assets/komdigi.png" width="44" height="44" alt="Logo Komdigi">
+      <p>Pusat Pengembangan Aparatur Komdigi<small>Kementerian Komunikasi dan Digital</small></p>
+    </header>
+    <div class="login-content">
+      <div class="login-intro">
+        <h1>Monitoring<br>Pelatihan Pegawai</h1>
+        <p>Pantau program, peserta, dan sesi pelatihan dalam satu beranda.</p>
+      </div>
+      <section class="login-card" aria-labelledby="login-title">
+        <span class="demo-label">Pratinjau dengan data simulasi</span>
+        <h2 id="login-title">Selamat datang.</h2>
+        <p>Buka Beranda untuk mencoba tampilan dashboard di desktop dan ponsel.</p>
+        <button class="primary" id="enter" type="button">Masuk ke demo <span aria-hidden="true">→</span></button>
+      </section>
+    </div>
+  </main>
+
+  <div id="dashboard" class="dashboard" hidden>
+    <header class="dashboard-header">
+      <div class="frame header-inner">
+        <div class="brand">
+          <img src="/assets/komdigi.png" width="40" height="40" alt="Logo Komdigi">
+          <p>Monitoring Pelatihan Pegawai<small>Pusat Pengembangan Aparatur Komdigi</small></p>
+        </div>
+        <button id="logout" class="secondary" type="button">Keluar dari demo</button>
+      </div>
+    </header>
+    <main class="frame dashboard-main">
+      <div class="home-heading">
+        <div><h1 id="dashboard-title" tabindex="-1">Beranda</h1><p>Ringkasan pelaksanaan program pelatihan.</p></div>
+        <span class="demo-label">Data simulasi</span>
+      </div>
+      <nav class="view-tabs" aria-label="Bagian dashboard">
+        <button type="button" data-view="ringkasan" aria-controls="ringkasan" aria-current="page">Ringkasan</button>
+        <button type="button" data-view="program" aria-controls="program">Daftar Program</button>
+      </nav>
+      <p class="load-message" id="home-status" role="status" hidden></p>
+      <button id="retry" class="secondary" type="button" hidden>Coba lagi</button>
+      <section id="ringkasan" aria-label="Ringkasan pelatihan">
+        <div class="statistics" id="statistics" aria-label="Statistik pelatihan"></div>
+        <section class="card" aria-labelledby="agenda-title">
+          <h2 id="agenda-title">Agenda pelatihan</h2>
+          <ul class="agenda" id="agenda"></ul>
+        </section>
+      </section>
+      <section id="program" class="card" aria-labelledby="program-title" hidden>
+        <h2 id="program-title">Daftar program</h2>
+        <ul class="programs" id="programs"></ul>
+      </section>
+    </main>
+  </div>
+  <noscript>Aktifkan JavaScript untuk membuka pratinjau.</noscript>
+</body>
+</html>

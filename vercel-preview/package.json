@@ -1,0 +1,8 @@
+{
+  "name": "monitoring-pelatihan-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "node preview.mjs"
+  }
+}
