@@ -5,6 +5,8 @@ Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation b
 ## Integrasi login dan Beranda Vercel tahap 2
 Branch feat/vercel-tahap-2 menambahkan jembatan bertanda tangan untuk login Google akun yang sudah tertaut, Beranda yang mengikuti cakupan akun, dan logout. Sesi uji dipisahkan melalui audience dan cookie HttpOnly. Kode jembatan baru adalah VercelUji.gs dan perubahan bertahap dalam Akses.gs. Konfigurasi dan deployment harus memakai salinan data dan proyek Vercel tahap 2. [Pengaturan dan uji penerimaan](vercel-preview/README.md).
 
+Pengguna mengonfirmasi deployment Vercel tahap 2 dapat dibuka dan pemuatan ulang Beranda setelah keluar tetap meminta login. Perbandingan data antarperan dan pengukuran durasi di deployment belum dilaporkan.
+
 Setelah login native salinan diuji, pasang Code.gs dari branch tahap 2. Jika VercelUji.gs terpasang, halaman browser pada deployment GAS diganti dengan pesan singkat dan lalu lintas aplikasi masuk melalui API bertanda tangan dari Vercel. Konfigurasi OAuth kosong tetap menahan akses API.
 
 Pada spreadsheet salinan yang sudah memiliki struktur Jenjang tetapi belum memiliki status migrasi, panel **Persiapan Struktur Jenjang** memeriksa header saat dibuka. Pemilik dapat memilih **Verifikasi Struktur Salinan** untuk memeriksa relasi dan transaksi. Panel menyimpan status untuk ID spreadsheet salinan setelah pemeriksaan lolos. Jika pemeriksaan menemukan masalah, panel menampilkan jumlah dan sepuluh contoh beserta nomor barisnya. File pemasangan adalah Jenjang.gs.
