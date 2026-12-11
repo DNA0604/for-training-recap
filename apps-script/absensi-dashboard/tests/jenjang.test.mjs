@@ -9,29 +9,38 @@ test('migration retains all old cell types/formulas/IDs and creates exactly one 
 test('an owner can verify copied Jenjang tables with only a copy-specific property write',()=>{
   const h=modern(), key='MIGRASI_JENJANG|COPY-DB', before=plain(h.store);
   h.props.delete(key);
-  const preview=h.prepare(), request={salinan:true,versi:preview.versi};
+  const scan=h.c.bacaSnapshotPratinjauJenjang_;
+  let scans=0;
+  h.c.bacaSnapshotPratinjauJenjang_=()=>{scans++;return scan();};
+  const preview=h.prepare(), request={salinan:true,id_database:preview.id_database};
   assert.equal(preview.status,'PERLU_VERIFIKASI_SALINAN');
-  assert.equal(preview.masalah,0);
-  assert.throws(()=>h.c.verifikasiStrukturJenjangSalinan({...request,salinan:false}),/Konfirmasi/);
+  assert.equal(scans,0);
+  assert.throws(()=>h.c.verifikasiStrukturJenjangSalinan({...request,salinan:false}),/konfirmasi/);
   assert.equal(h.props.has(key),false);
   assert.equal(h.c.verifikasiStrukturJenjangSalinan(request).sukses,true);
   const state=JSON.parse(h.props.get(key));
   assert.equal(state.schema,1);
   assert.equal(state.status,'SELESAI');
   assert.equal(h.c.verifikasiStrukturJenjangSalinan(request).sukses,true);
+  assert.equal(scans,1);
   assert.equal(h.c.konteksJenjang_('PRG001','',false).aktif,true);
   assert.deepEqual(plain(h.store),before);
   assert.equal(h.locks.held,false);
 });
-test('copy verification rejects stale previews, invalid relations, pending migration and non-owner access',()=>{
+test('copy verification reports invalid relations and rejects another spreadsheet, pending migration and non-owner access',()=>{
   const h=modern(), key='MIGRASI_JENJANG|COPY-DB', saved=h.props.get(key);
   h.props.delete(key);
-  const request={salinan:true,versi:h.prepare().versi};
-  h.patch('Sesi','SES001','id_sesi',{id_jenjang:'JEN002'});
-  assert.throws(()=>h.c.verifikasiStrukturJenjangSalinan(request),/Sumber berubah/);
-  const invalid=h.prepare();
-  assert.ok(invalid.masalah>0);
-  assert.throws(()=>h.c.verifikasiStrukturJenjangSalinan({...request,versi:invalid.versi}),/masalah data/);
+  const request={salinan:true,id_database:h.prepare().id_database};
+  assert.throws(()=>h.c.verifikasiStrukturJenjangSalinan({...request,id_database:'OTHER-DB'}),/spreadsheet salinan ini/);
+  const scans=Array.from({length:357},(_,i)=>({id_log:'LOG'+i,id_sesi:'SES-HAPUS',status_scan:'ditolak'}));
+  h.table('Log_Absensi',h.store.Log_Absensi.values[0],scans);
+  const invalid=h.c.verifikasiStrukturJenjangSalinan(request);
+  assert.equal(invalid.sukses,false);
+  assert.equal(invalid.masalah,357);
+  assert.equal(invalid.temuan.length,10);
+  assert.equal(invalid.temuan[0].sheet,'Log_Absensi');
+  assert.equal(invalid.temuan[0].baris,2);
+  assert.match(invalid.temuan[0].pesan,/tidak menunjuk tepat satu record Sesi/);
   assert.equal(h.props.has(key),false);
   h.props.set(key,JSON.stringify({...JSON.parse(saved),status:'PENDING'}));
   assert.throws(()=>h.c.verifikasiStrukturJenjangSalinan(request),/status migrasi tersimpan/);

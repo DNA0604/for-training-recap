@@ -4,6 +4,8 @@
 
 Pemilik dapat memverifikasi struktur Jenjang yang sudah ada melalui panel Persiapan Struktur Jenjang. Status verifikasi tersimpan untuk ID spreadsheet salinan setelah pemeriksaan struktur, relasi, dan transaksi lolos.
 
+Panel membaca header saat dibuka dan menjalankan pemeriksaan lengkap saat pemilik memilih Verifikasi Struktur Salinan. Hasil yang terhambat menampilkan jumlah dan maksimal sepuluh temuan dengan nama tab serta nomor baris.
+
 ## Integrasi login dan Beranda Vercel tahap 2
 - Tambahkan jembatan GAS untuk login Google, Beranda baca-saja, dan keluar. Aktifkan melalui konfigurasi pada salinan GAS.
 
