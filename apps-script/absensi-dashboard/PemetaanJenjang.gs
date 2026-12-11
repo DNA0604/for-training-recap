@@ -59,7 +59,8 @@ function bacaSnapshotPratinjauJenjang_() {
         throw Error('Header '+name+' tidak sesuai'+(missing.length ? ': kolom '+missing.join(', ')+' belum ada' : ': kolom duplikat')+'. Tidak ada data diubah.');
       const records = [];
       values.slice(1).forEach((row, i) => {
-        if (!row.some(v => v !== '' && v != null) && !formulas[i+1].some(Boolean)) return;
+        // Template formulas returning blank are still part of the fingerprint, but do not create data rows.
+        if (!row.some(v => v !== '' && v != null)) return;
         const data = Object.create(null);
         header.forEach((key, col) => { if (key) data[key] = row[col]; });
         records.push({baris:i+2, data});
@@ -125,7 +126,7 @@ function analisisPratinjauJenjang_(tables) {
     indexes[name].forEach((group,id) => {
       const locations = group.slice(0,10).map(r=>r.baris).join(', ')+(group.length > 10 ? ' dan '+(group.length-10)+' baris lainnya' : '');
       if (!id || group.length > 1) group.forEach(row => add('masalah',name,row,
-        !id ? 'ID utama kosong.' : 'ID '+id+' duplikat pada baris '+locations+'.'));
+        !id ? 'ID utama kosong ('+spec[name][0]+').' : 'ID '+id+' duplikat pada baris '+locations+'.'));
     });
   });
   function reference(name,row,key,target,optional) {

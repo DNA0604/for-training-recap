@@ -7,6 +7,8 @@ Branch feat/vercel-tahap-2 menambahkan jembatan bertanda tangan untuk login Goog
 
 Pada spreadsheet salinan yang sudah memiliki struktur Jenjang tetapi belum memiliki status migrasi, panel **Persiapan Struktur Jenjang** memeriksa header saat dibuka. Pemilik dapat memilih **Verifikasi Struktur Salinan** untuk memeriksa relasi dan transaksi. Panel menyimpan status untuk ID spreadsheet salinan setelah pemeriksaan lolos. Jika pemeriksaan menemukan masalah, panel menampilkan jumlah dan sepuluh contoh beserta nomor barisnya. File pemasangan adalah Jenjang.gs.
 
+Pembacaan di PemetaanJenjang.gs mengikuti pembacaan operasional saat mengabaikan baris yang semua nilainya kosong, termasuk hasil kosong dari rumus. Perubahan rumus tetap diperiksa melalui versi sumber.
+
 ## Prototipe frontend Vercel
 Branch feat/vercel-tahap-1 menyiapkan proyek Vercel di folder vercel-preview. Tahap pertama mencakup login demonstrasi, Beranda, Ringkasan dan Daftar Program, dengan data sintetis dari GET /api/beranda. Kode GAS dan database operasional tetap pada versi yang sama. [Petunjuk Vercel](vercel-preview/README.md).
 

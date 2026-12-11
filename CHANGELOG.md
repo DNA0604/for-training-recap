@@ -6,6 +6,8 @@ Pemilik dapat memverifikasi struktur Jenjang yang sudah ada melalui panel Persia
 
 Panel membaca header saat dibuka dan menjalankan pemeriksaan lengkap saat pemilik memilih Verifikasi Struktur Salinan. Hasil yang terhambat menampilkan jumlah dan maksimal sepuluh temuan dengan nama tab serta nomor baris.
 
+Pemeriksaan mengabaikan baris yang seluruh hasil selnya kosong, termasuk hasil kosong dari rumus template. Rumus tetap diperhitungkan saat memeriksa perubahan sumber. Baris yang berisi nilai dengan ID kosong tetap menjadi temuan.
+
 ## Integrasi login dan Beranda Vercel tahap 2
 - Tambahkan jembatan GAS untuk login Google, Beranda baca-saja, dan keluar. Aktifkan melalui konfigurasi pada salinan GAS.
 

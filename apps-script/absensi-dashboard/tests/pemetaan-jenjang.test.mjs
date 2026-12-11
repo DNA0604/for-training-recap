@@ -94,6 +94,22 @@ test('oversized source fails before returning fabricated or partial counts',()=>
 test('physical row numbers remain correct after entirely blank rows',()=>{
   const h=setup();h.sheets.Sesi.values.splice(1,0,['','','']);h.sheets.Sesi.formulas.splice(1,0,['','','']);h.sheets.Sesi.values[2][1]='MISSING';const r=h.run();assert.ok(r.temuan.some(f=>f.sheet==='Sesi'&&f.baris===3&&f.pesan.includes('MISSING')));assert.ok(r.ringkasan.masalah_global>0);assert.ok(r.program.every(p=>p.status==='terhalang'));
 });
+test('preview fingerprints blank formulas and still reports populated attendance rows without IDs',()=>{
+  const h=setup();
+  const baseline=h.run().versi;
+  const attendance=h.sheets.Kehadiran;
+  for(let i=0;i<119;i++){
+    attendance.values.push(['','','']);
+    attendance.formulas.push(['=""','','']);
+  }
+  const before=plain(h.sheets), preview=h.run();
+  assert.equal(preview.ringkasan.masalah,0);
+  assert.notEqual(preview.versi,baseline);
+  assert.deepEqual(plain(h.sheets),before);
+  attendance.values[120][1]='SES001';
+  const after=h.run();
+  assert.ok(after.temuan.some(f=>f.sheet==='Kehadiran'&&f.baris===121&&f.pesan==='ID utama kosong (id_kehadiran).'));
+});
 test('duplicate IDs protect all involved programs rather than choosing the first',()=>{
   const h=setup();h.sheets.Sesi.values[2][0]='SES001';const r=h.run();assert.ok(r.program.every(p=>p.status==='terhalang'));assert.ok(r.temuan.some(f=>f.sheet==='Sesi'&&f.pesan.includes('duplikat')));
 });
