@@ -5,13 +5,13 @@ Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation b
 ## Integrasi login dan Beranda Vercel tahap 2
 Branch feat/vercel-tahap-2 menambahkan jembatan bertanda tangan untuk login Google akun yang sudah tertaut, Beranda yang mengikuti cakupan akun, dan logout. Sesi uji dipisahkan melalui audience dan cookie HttpOnly. Kode jembatan baru adalah VercelUji.gs dan perubahan bertahap dalam Akses.gs. Konfigurasi dan deployment harus memakai salinan data dan proyek Vercel tahap 2. [Pengaturan dan uji penerimaan](vercel-preview/README.md).
 
-Pengguna mengonfirmasi deployment Vercel tahap 2 dapat dibuka dan pemuatan ulang Beranda setelah keluar tetap meminta login. Perbandingan data antarperan dan pengukuran durasi di deployment belum dilaporkan.
+Pengguna mengonfirmasi deployment Vercel tahap 2 dapat dibuka dan pemuatan ulang Beranda setelah keluar tetap meminta login. Perbandingan data antarperan pada deployment belum dilaporkan.
 
 Respons Beranda uji yang berhasil memuat header `Server-Timing` dengan durasi kerja GAS dan durasi panggilan dari Vercel ke GAS. Pengukuran membutuhkan VercelUji.gs dan deployment Vercel yang terbaru.
 
-Pengguna mengukur pemuatan Beranda 13.770 ms, dengan durasi panggilan 13.479 ms dan waktu kerja GAS 8.866 ms. Perubahan di VercelUji.gs memakai ulang koneksi spreadsheet selama satu permintaan. Dalam simulasi web app tanpa spreadsheet aktif, pembukaan spreadsheet utama turun dari 3 ke 1 untuk Beranda, dari 6 ke 1 untuk memulai login, dan dari 24 ke 1 untuk callback. Durasi setelah perubahan belum diukur di deployment.
+Pengguna mengukur pemuatan Beranda 13.770 ms, dengan durasi panggilan 13.479 ms dan waktu kerja GAS 8.866 ms. Perubahan di VercelUji.gs memakai ulang koneksi spreadsheet selama satu permintaan. Dalam simulasi web app tanpa spreadsheet aktif, pembukaan spreadsheet utama turun dari 3 ke 1 untuk Beranda, dari 6 ke 1 untuk memulai login, dan dari 24 ke 1 untuk callback.
 
-Setelah pemasangan, pengguna mengukur 11.130 ms dari browser, 10.305 ms untuk panggilan Vercel, dan 7.341 ms untuk kerja GAS. Perubahan berikutnya di Code.gs melewati pembacaan Kehadiran dan Catatan_Perilaku serta penyusunan navigasi GAS pada permintaan Beranda bertanda tangan dari Vercel. Ringkasan, daftar program, dan agenda diuji setara dengan jalur GAS untuk akun dengan cakupan yang sama. Durasi terbaru menunggu pengukuran ulang di deployment.
+Setelah pemasangan, pengguna mengukur 11.130 ms dari browser, 10.305 ms untuk panggilan Vercel, dan 7.341 ms untuk kerja GAS. Perubahan berikutnya di Code.gs melewati pembacaan Kehadiran dan Catatan_Perilaku serta penyusunan navigasi GAS pada permintaan Beranda bertanda tangan dari Vercel. Ringkasan, daftar program, dan agenda diuji setara dengan jalur GAS untuk akun dengan cakupan yang sama. Pengukuran berikutnya mencatat 9.400 ms dari browser, 9.087 ms untuk panggilan Vercel, dan 5.623 ms untuk kerja GAS. Angka deployment berasal dari masing-masing satu pengukuran.
 
 Setelah login native salinan diuji, pasang Code.gs dari branch tahap 2. Jika VercelUji.gs terpasang, halaman browser pada deployment GAS diganti dengan pesan singkat dan lalu lintas aplikasi masuk melalui API bertanda tangan dari Vercel. Konfigurasi OAuth kosong tetap menahan akses API.
 

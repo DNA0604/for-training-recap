@@ -15,6 +15,7 @@ Pemeriksaan mengabaikan baris yang seluruh hasil selnya kosong, termasuk hasil k
 - Tambahkan pengukuran waktu kerja GAS dan total panggilan dari Vercel ke GAS pada header respons Beranda.
 - Pakai ulang koneksi spreadsheet dalam satu permintaan Vercel. Periksa tanda tangan sebelum membuka spreadsheet.
 - Pada Beranda Vercel, baca data untuk ringkasan, daftar program, dan agenda. Pembacaan untuk indikator tindak lanjut dan penyusunan navigasi GAS tetap digunakan oleh Beranda native.
+- Pengukuran di browser melaporkan 13,77 detik sebelum dua perubahan Beranda, 11,13 detik setelah pemakaian ulang koneksi, dan 9,40 detik setelah pembacaan diperingkas.
 
 ## Prototipe frontend Vercel
 - Tambahkan halaman masuk demonstrasi, Beranda responsif, dan fungsi API berisi data simulasi pada folder vercel-preview.
