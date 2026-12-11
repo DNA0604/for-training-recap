@@ -1,5 +1,9 @@
 # Changelog
 
+## Pemuatan saat menyimpan catatan perilaku
+- Gunakan kembali pembacaan Riwayat_Validasi sebelum penulisan. Pemeriksaan duplikat tugas menggunakan daftar sesi dan indikator yang telah dibaca.
+- Tambahkan waktu tunggu lock, pemeriksaan transaksi, baca data, audit, simpan, dan verifikasi pada log WAKTU.
+
 ## Catatan perilaku dengan presensi manual
 - Izinkan Catat Perilaku untuk peserta dengan status manual Hadir atau Terlambat. Terlambat Masuk dari presensi manual memakai jam datang aktual yang diisi pada catatan dan tetap memerlukan validasi.
 

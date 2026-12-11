@@ -30,8 +30,10 @@ function pastikanTidakAdaHapusTertunda_(opsi) {
   if(typeof pastikanTidakAdaVerifikasiTertunda_==='function')pastikanTidakAdaVerifikasiTertunda_();
   if(typeof pastikanMigrasiJenjangSiap_==='function')pastikanMigrasiJenjangSiap_();
   if(typeof validasiIntegritasOperasionalJenjang_==='function')validasiIntegritasOperasionalJenjang_(opsi);
-  if(Array.from(transaksiHapus_().values()).some(r=>!['SELESAI','DIBATALKAN'].includes(r.status_transaksi)))
+  const audit=auditHapus_();
+  if(Array.from(transaksiHapus_(audit).values()).some(r=>!['SELESAI','DIBATALKAN'].includes(r.status_transaksi)))
     throw Error('Ada penghapusan belum selesai. Buka Pengelolaan atau Peserta → Penghapusan tertunda → Periksa / lanjutkan.');
+  return audit;
 }
 /** Read-only audit classification. Blank legacy statuses are not transaction locks. */
 function statusTransaksiHapus_(v) { return teksHapus_(v).toUpperCase(); }

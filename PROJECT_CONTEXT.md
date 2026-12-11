@@ -2,6 +2,9 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Pemuatan saat menyimpan catatan perilaku
+Pengguna melaporkan simpanCatatanPerilakuIndex 13.513 ms, dengan 705 ms otorisasi dan 12.808 ms eksekusi. Riwayat_Validasi dari pemeriksaan transaksi dipakai kembali sebelum penulisan, begitu juga daftar sesi dan indikator untuk pemeriksaan tugas. Validasi integritas dan pembacaan verifikasi setelah simpan tetap dijalankan. Pada simulasi lokal 500 peserta dan 2.000 baris audit, pembacaan nilai pada database utama turun dari 35 menjadi 34 untuk observasi dan dari 38 menjadi 34 untuk catatan tugas. Log WAKTU membagi eksekusi per tahap. Ganti Code.gs dan Hapus.gs bersama dari branch perf/simpan-catatan-perilaku. Waktu di GAS belum diukur ulang.
+
 ## Catatan perilaku dengan presensi manual
 Catat Perilaku menerima presensi manual Hadir atau Terlambat. Untuk Terlambat Masuk dari presensi manual Terlambat, petugas mencatat jam datang aktual pada catatan dan sistem memeriksa tanggal serta toleransi program. Sumber jam dicatat pada Catatan_Perilaku. Nilai perilaku memakai jam tersebut setelah catatan disetujui dan referensi presensi tetap sesuai. Kehadiran manual berbasis status tetap memiliki waktu scan kosong. Ganti Code.gs dan Index.html bersama dari branch fix/catatan-presensi-manual.
 

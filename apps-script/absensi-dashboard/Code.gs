@@ -3824,17 +3824,21 @@ function simpanCatatanPerilakuIndex(d){
   const idSesi=txt(d.id_sesi),idIkut=txt(d.id_keikutsertaan),idInd=txt(d.id_indikator),alasan=txt(d.keterangan),bukti=buktiDenganLampiran_(d.bukti,d.id_bukti,'PERILAKU|'+txt(d.id_sesi)+'|'+txt(d.id_keikutsertaan)),request=txt(d.id_permintaan);
   if(!idSesi||!idIkut||!idInd||!alasan||!/^[a-zA-Z0-9_-]{16,100}$/.test(request))throw new Error('Sesi, peserta, indikator, keterangan, dan ID permintaan wajib lengkap.');
   if(alasan.length>2000||bukti.length>3000)throw new Error('Keterangan maksimal 2.000 karakter.');
-  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  const lock=LockService.getScriptLock();ukurTahap_('catatan_tunggu_lock',()=>lock.waitLock(30000));
   try{
-    pastikanTidakAdaHapusTertunda_();
+    const audit=ukurTahap_('catatan_periksa_transaksi',pastikanTidakAdaHapusTertunda_);
+    const mulaiBaca=Date.now();
+    if(!audit.header.includes('bukti_pendukung'))throw Error('Kolom bukti_pendukung tidak ditemukan di Riwayat_Validasi');
     const ss=databasePelatihan_(),zona=ss.getSpreadsheetTimeZone();
-    const sesi=tabelIndex_('Sesi',['id_sesi','id_program','tanggal_sesi','jam_mulai']).records.filter(s=>txt(s.id_sesi)===idSesi);
+    const sesiProgram=tabelIndex_('Sesi',['id_sesi','id_program','tanggal_sesi','jam_mulai']).records;
+    const sesi=sesiProgram.filter(s=>txt(s.id_sesi)===idSesi);
     if(sesi.length!==1)throw new Error('Sesi tidak ditemukan atau duplikat.');
     const ikut=tabelIndex_('Keikutsertaan',['id_keikutsertaan','id_program','status_keikutsertaan']).records.filter(k=>txt(k.id_keikutsertaan)===idIkut&&txt(k.id_program)===txt(sesi[0].id_program)&&sesuaiJenjang_(sesi[0],k));
     wajibSesiOperasionalT5_(sesi[0]);
     if(ikut.length===1)wajibPesertaOperasionalT5_(ikut[0].id_peserta);
     if(ikut.length!==1||txt(ikut[0].status_keikutsertaan).toLowerCase()!=='terdaftar')throw new Error('Peserta tidak terdaftar aktif pada program sesi ini.');
-    const indikator=tabelIndex_('Indikator_Perilaku',['id_indikator','kode_indikator','status_indikator']).records.filter(i=>txt(i.id_indikator)===idInd);
+    const katalog=tabelIndex_('Indikator_Perilaku',['id_indikator','kode_indikator','status_indikator']).records;
+    const indikator=katalog.filter(i=>txt(i.id_indikator)===idInd);
     if(indikator.length!==1||txt(indikator[0].status_indikator).toLowerCase()!=='aktif')throw new Error('Indikator tidak aktif atau duplikat.');
     const kode=txt(indikator[0].kode_indikator);
     const taskCodes=['TUGAS_TEPAT_WAKTU','TERLAMBAT_TUGAS'];const task=taskCodes.includes(kode)?txt(d.id_tugas).toUpperCase():'';
@@ -3842,7 +3846,6 @@ function simpanCatatanPerilakuIndex(d){
     if(taskCodes.includes(kode)&&(!task||!/^[A-Z0-9][A-Z0-9_.\/-]{0,79}$/.test(task)))throw new Error('Isi ID tugas, maksimal 80 karakter huruf/angka, titik, garis, atau garis miring.');
     if(kode==='OFF_CAM'&&(!Number.isFinite(durasi)||durasi<0||durasi>1440))throw new Error('Durasi off cam wajib berupa angka 0–1440 menit.');if(kode==='IZIN_SESI')throw new Error('Gunakan Catat izin agar waktu mulai dan kembali tercatat.');
     const t=tabelIndex_('Catatan_Perilaku',['id_catatan','id_keikutsertaan','id_sesi','cakupan_kejadian','id_indikator','id_kehadiran','kunci_kejadian','waktu_kejadian','keterangan','bukti_pendukung','sumber_catatan','poin_diusulkan','poin_disahkan','status_validasi','created_at','updated_at','durasi_kejadian_menit','id_tugas']);
-    const audit=tabelIndex_('Riwayat_Validasi',['id_riwayat','jenis_data','id_referensi','jenis_tindakan','kolom_diubah','nilai_sebelum','nilai_sesudah','alasan_perubahan','bukti_pendukung','diubah_oleh','waktu_perubahan','id_transaksi_perubahan','status_transaksi']);
     const hadir=tabelIndex_('Kehadiran',['id_kehadiran','id_sesi','id_keikutsertaan','waktu_datang','waktu_datang_terverifikasi']).records.filter(k=>txt(k.id_sesi)===idSesi&&txt(k.id_keikutsertaan)===idIkut);
     if(hadir.length>1)throw new Error('Kehadiran duplikat; periksa spreadsheet.');
     const kehadiran=hadir[0],manual=statusPresensiManual_(kehadiran);
@@ -3860,6 +3863,7 @@ function simpanCatatanPerilakuIndex(d){
       const mulai=waktuJadwalJP_(sesi[0].tanggal_sesi,sesi[0].jam_mulai,zona);
       if(waktu.getTime()-mulai<=toleransi*60000)throw new Error('Catatan terlambat hanya untuk waktu datang yang melewati toleransi '+toleransi+' menit. Periksa kehadiran terlebih dahulu.');
     }
+    tandaiTahap_('catatan_baca',mulaiBaca);
     const requestKey='PERILAKU-REQ|'+request;
     const kejadian='PERILAKU|'+Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([idSesi,idIkut,idInd,waktu.toISOString(),alasan,bukti,durasi,task]),Utilities.Charset.UTF_8).map(b=>('0'+(b&255).toString(16)).slice(-2)).join('');
     const lateKey='TERLAMBAT|'+idSesi+'|'+idIkut;
@@ -3876,16 +3880,17 @@ function simpanCatatanPerilakuIndex(d){
       return {sukses:true,pesan:'Catatan sebelumnya sudah tersimpan. Poin belum dihitung.',id:payload.id_catatan};
     }
     if(t.records.some(c=>txt(c.kunci_kejadian)===key))throw new Error(kode==='TERLAMBAT_MASUK'?'Keterlambatan peserta pada sesi ini sudah dicatat.':'Catatan dengan data yang sama sudah ada. Periksa daftar catatan.');
-    if(task){const sessions=tabelIndex_('Sesi',['id_sesi','id_program']).records.filter(s=>txt(s.id_program)===txt(sesi[0].id_program));const ids=new Set(sessions.map(s=>txt(s.id_sesi)));const inds=tabelIndex_('Indikator_Perilaku',['id_indikator','kode_indikator']).records;const taskIds=new Set(inds.filter(i=>taskCodes.includes(txt(i.kode_indikator))).map(i=>txt(i.id_indikator)));if(t.records.some(c=>txt(c.id_keikutsertaan)===idIkut&&ids.has(txt(c.id_sesi))&&taskIds.has(txt(c.id_indikator))&&txt(c.id_tugas).toUpperCase()===task&&txt(c.status_validasi)!=='ditolak'))throw new Error('Tugas ini sudah memiliki catatan yang belum ditolak pada program ini. Periksa duplikat atau konflik.');}
+    if(task){const sessions=sesiProgram.filter(s=>txt(s.id_program)===txt(sesi[0].id_program));const ids=new Set(sessions.map(s=>txt(s.id_sesi)));const taskIds=new Set(katalog.filter(i=>taskCodes.includes(txt(i.kode_indikator))).map(i=>txt(i.id_indikator)));if(t.records.some(c=>txt(c.id_keikutsertaan)===idIkut&&ids.has(txt(c.id_sesi))&&taskIds.has(txt(c.id_indikator))&&txt(c.id_tugas).toUpperCase()===task&&txt(c.status_validasi)!=='ditolak'))throw new Error('Tugas ini sudah memiliki catatan yang belum ditolak pada program ini. Periksa duplikat atau konflik.');}
     const record={id_catatan:'CTP-'+Utilities.getUuid(),id_keikutsertaan:idIkut,id_sesi:idSesi,cakupan_kejadian:'sesi',id_indikator:idInd,id_kehadiran:hadir.length?txt(hadir[0].id_kehadiran):'',kunci_kejadian:key,waktu_kejadian:waktu,keterangan:alasan,bukti_pendukung:bukti,sumber_catatan:(dariManual?SUMBER_DATANG_MANUAL_PERILAKU_:'web: ')+petugas,status_validasi:'belum_divalidasi',durasi_kejadian_menit:durasi==null?'':durasi,id_tugas:task,created_at:new Date(),updated_at:new Date()};
     const aSheet=ss.getSheetByName('Riwayat_Validasi'),cSheet=ss.getSheetByName('Catatan_Perilaku');
     function tulisAudit(status){const a={id_riwayat:'RV-'+Utilities.getUuid(),jenis_data:'Catatan_Perilaku',id_referensi:record.id_catatan,jenis_tindakan:'tambah_catatan_perilaku',kolom_diubah:JSON.stringify(Object.keys(record)),nilai_sebelum:'null',nilai_sesudah:JSON.stringify(record),alasan_perubahan:'Pencatatan observasi; poin belum ditetapkan.',bukti_pendukung:bukti,diubah_oleh:petugas,waktu_perubahan:new Date(),id_transaksi_perubahan:requestKey,status_transaksi:status};aSheet.appendRow(audit.header.map(h=>a[h]===undefined?'':a[h]));SpreadsheetApp.flush();}
-    tulisAudit('PENDING');
+    ukurTahap_('catatan_audit_awal',()=>tulisAudit('PENDING'));
     try{
-      const row=t.header.map(h=>record[h]===undefined?'':record[h]);cSheet.appendRow(row);SpreadsheetApp.flush();
-      const hasil=cSheet.getDataRange().getValues().slice(1).filter(r=>txt(r[t.header.indexOf('id_catatan')])===record.id_catatan);
+      const row=t.header.map(h=>record[h]===undefined?'':record[h]);
+      ukurTahap_('catatan_tulis',()=>{cSheet.appendRow(row);SpreadsheetApp.flush();});
+      const hasil=ukurTahap_('catatan_verifikasi_simpan',()=>cSheet.getDataRange().getValues().slice(1).filter(r=>txt(r[t.header.indexOf('id_catatan')])===record.id_catatan));
       if(hasil.length!==1||JSON.stringify(hasil[0])!==JSON.stringify(row))throw new Error('Verifikasi penyimpanan gagal.');
-      tulisAudit('SELESAI');
+      ukurTahap_('catatan_audit_akhir',()=>tulisAudit('SELESAI'));
     }catch(e){try{tulisAudit('PERLU_PEMULIHAN');}catch(ignored){}throw new Error('Transaksi perlu diperiksa. Jangan menambah ulang sebelum memeriksa riwayat: '+e.message);}
     return {sukses:true,id:record.id_catatan,pesan:'Catatan perilaku tersimpan. Status belum divalidasi; poin belum dihitung.'};
   }finally{lock.releaseLock();}
