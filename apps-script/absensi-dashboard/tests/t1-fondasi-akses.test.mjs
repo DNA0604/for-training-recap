@@ -88,3 +88,19 @@ test('T1 menampilkan transaksi parsial di panel pemilik saat peran utama belum s
   assert.equal(c.muatManajemenAksesPanitia().tertunda.length,0);
   assert.equal(t.access.records('Peran_Pengguna').find(r=>r.id_pengguna===second.id&&r.peran==='pengajar').status,'aktif');
 });
+
+test('Tindakan status akun melindungi Admin Utama, pemilik, dan Admin lain',()=>{
+  const {admin,staff,second,secondSession,owner,call,request}=siap();
+  const update=(actor,target,status='nonaktif')=>call(actor,'ubahStatusPenggunaPanitia',{
+    id:target.id,versi:target.versi,status,id_permintaan:'uji_status_'+target.id
+  });
+  const users=call(admin,'muatManajemenAksesPanitia').pengguna;
+  const kepala=users.find(a=>a.id===owner.id),biasa=users.find(a=>a.id===second.id);
+  assert.equal(kepala.boleh_ubah_status,false);
+  assert.equal(biasa.boleh_ubah_status,true);
+  assert.throws(()=>update(admin,kepala),/Alihkan jabatan/);
+  assert.throws(()=>update(secondSession,biasa),/Hanya Admin Utama/);
+  assert.throws(()=>update(staff,biasa),/AKSES_DITOLAK/);
+  call(admin,'alihkanAdminUtamaPanitia',request);
+  assert.throws(()=>update(secondSession,kepala),/pemilik spreadsheet/);
+});

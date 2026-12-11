@@ -1,5 +1,8 @@
 # Changelog
 
+## 11 Desember 2026 — Pengelolaan status akun panitia
+- Tambahkan Nonaktifkan Akun dan Hapus Akun pada kartu Edit Akun Panitia. Penghapusan hanya untuk akun nonaktif dan mempertahankan audit serta riwayat penugasan.
+
 ## 11 Desember 2026 — Pendaftaran akses langsung
 - Tambahkan pilihan Admin Pelatihan, Petugas Kelas, dan Pengajar untuk akun Google baru. Pendaftaran mengaktifkan akun dan membuka sesi tanpa persetujuan.
 - Catat aktivasi pada jurnal akses dan tutup permohonan pendaftaran sebelumnya untuk identitas yang sama.

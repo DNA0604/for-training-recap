@@ -2,6 +2,9 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Pengelolaan status akun panitia — 11 Desember 2026
+Pada Daftar Akun → Edit, Admin yang berwenang dapat menonaktifkan akun aktif, lalu menghapus akun nonaktif. Penghapusan menyimpan status dihapus di spreadsheet akses dan menyembunyikan akun dari Daftar Akun. Identitas Google tetap tersimpan sebagai rujukan untuk audit dan pencegahan pendaftaran ulang. Riwayat penugasan tetap tersedia. Akun pemilik dan Admin Utama dilindungi. Hanya Admin Utama yang dapat menjalankan tindakan pada akun Admin lain. Ganti Akses.gs dari branch feat/kelola-status-akun.
+
 ## Pendaftaran akses langsung — 11 Desember 2026
 Branch feat/akses-pendaftaran-langsung menambahkan alur Daftar Akses Login → verifikasi Google → pilih peran → Daftar dan Masuk → Buka Beranda. Akun baru memilih Admin Pelatihan, Petugas Kelas, atau Pengajar tanpa persetujuan dan tanpa Uji Akun terpisah. Admin Utama tetap dialihkan melalui mekanisme yang ada. Akun nonaktif tetap memakai reaktivasi dengan persetujuan. Hak Petugas Kelas dan Pengajar mengikuti penugasan yang tercatat. Aktivasi disimpan dan diaudit di spreadsheet akses. Selama varian ini terpasang pada deployment, akun Google terverifikasi yang bisa membuka deployment dapat memilih Admin Pelatihan. Uji menggunakan salinan GAS yang terhubung ke data uji. File pemasangan adalah Akses.gs.
 

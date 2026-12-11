@@ -282,3 +282,40 @@ test('T3 menolak permohonan tanpa membuat akun dan hanya pemilik dapat mengirim 
   assert.doesNotMatch(sent[0][2],/kebutuhan program/);
   assert.equal(submit(user,'02',{sebelumnya:row.id}).permohonan.sebelumnya,row.id);
 });
+
+test('Nonaktifkan lalu hapus akun dari direktori tanpa menghilangkan audit atau penugasan',()=>{
+  const {c,t,admin,staff,app,u,login,call}=setup();
+  const request=(account,status)=>({id:account.id,versi:account.versi,status,id_permintaan:'uji_status_akun_'+status});
+  const load=()=>app(admin,'muatManajemenAksesPanitia');
+  const change=d=>app(admin,'ubahStatusPenggunaPanitia',d);
+  const found=()=>load().pengguna.find(a=>a.id===u.id);
+  c.aktifkanCacheOtorisasiPanitia();
+  assert.equal(c.muatSesiAplikasiPanitia(staff.token).sukses,true);
+  const first=found();
+  assert.equal(first.boleh_ubah_status,true);
+  assert.throws(()=>change(request(first,'dihapus')),/Nonaktifkan akun/);
+  const nonaktif=request(first,'nonaktif');
+  change(nonaktif);
+  change(nonaktif);
+  assert.equal(found().status,'nonaktif');
+  assert.throws(()=>c.muatSesiAplikasiPanitia(staff.token),/SESI_BERAKHIR/);
+  const reactivation=login('petugas@gmail.com','998877665544332211001');
+  assert.equal(reactivation.jenis,'reaktivasi');
+  assert.throws(()=>change(request(first,'dihapus')),/Akun berubah/);
+  const current=found(),hapus=request(current,'dihapus');
+  change(hapus);
+  change(hapus);
+  assert.equal(found(),undefined);
+  assert.ok(load().penugasan.some(p=>p.pengguna===u.id&&p.akun_dihapus));
+  const removed=t.access.records('Pengguna').find(a=>a.id_pengguna===u.id);
+  assert.equal(removed.status,'dihapus');
+  assert.equal(removed.google_sub,'998877665544332211001');
+  assert.throws(()=>login('petugas@gmail.com','998877665544332211001'),/sudah dihapus/);
+  assert.throws(()=>call(reactivation,'ajukanReaktivasi',{id_permintaan:'uji_reaktivasi_dihapus'}),/sudah dihapus/);
+  assert.throws(()=>app(admin,'simpanPenggunaPanitia',{
+    id:u.id,versi:c.hashAkses_(JSON.stringify(removed)),nama:removed.nama,email:removed.email_google,
+    peran:removed.peran,status:'aktif',id_permintaan:'uji_edit_akun_dihapus'
+  }),/sudah dihapus/);
+  assert.deepEqual(t.access.records('Riwayat_Akses').filter(r=>r.id_target===u.id&&r.status_transaksi==='SELESAI')
+    .slice(-2).map(r=>r.aksi),['nonaktifkan_pengguna','hapus_pengguna']);
+});
