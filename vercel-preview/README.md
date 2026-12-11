@@ -5,7 +5,7 @@ Frontend Vercel masuk dengan Google dan memuat Beranda dari salinan Google Apps 
 ## Siapkan salinan GAS
 
 1. Konfirmasi spreadsheet utama dan spreadsheet akses adalah salinan dengan data uji. Di proyek GAS salinan, pasang **Akses.gs** dan tambahkan script **VercelUji.gs** dari branch `feat/vercel-tahap-2`. Pertahankan konfigurasi Google dan jalur login GAS yang sudah bekerja untuk salinan tersebut.
-2. Daftarkan akun penguji dan tautkan identitas Google melalui login salinan GAS. Integrasi tahap ini menerima akun yang sudah aktif dan tertaut.
+2. Jika tab **Jenjang** sudah tersalin tetapi status migrasinya belum tersedia, ganti **Jenjang.gs** dari branch yang sama. Buka **Manajemen Pelatihan → Persiapan Struktur Jenjang → Verifikasi Struktur Salinan** di spreadsheet utama salinan. Panel memeriksa relasi dan mencatat status verifikasi di properti proyek untuk ID salinan. Setelah berhasil, daftarkan akun penguji dan tautkan identitas Google melalui login salinan GAS. Integrasi tahap ini menerima akun yang sudah aktif dan tertaut.
 3. Di Google Cloud, siapkan OAuth Client bertipe Web application untuk uji. Tambahkan redirect URI `https://NAMA-PROYEK-UJI.vercel.app/api/callback`. Gunakan nama domain aktual dari proyek Vercel tahap 2. Jika OAuth berstatus Testing, tambahkan akun penguji ke daftar test users.
 4. Buat kunci baru 64 digit heksadesimal, misalnya dengan `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Simpan melalui pengaturan, di luar repository dan percakapan.
 5. Pada **Apps Script → Project Settings → Script Properties** salinan, isi `VERCEL_UJI_CONFIG` dengan JSON berikut dan ganti semua nilai contoh.

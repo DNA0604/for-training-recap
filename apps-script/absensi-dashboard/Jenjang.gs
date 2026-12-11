@@ -136,10 +136,37 @@ function muatPersiapanStrukturJenjang(){
     const state=statusMigrasiJenjang_();
     if(state&&!['DIBATALKAN'].includes(state.status))return {sukses:true,status:state.status,transaksi:state.tx,pesan:state.status==='SELESAI'?'Struktur Jenjang sudah selesai disiapkan.':'Ada persiapan/migrasi yang perlu diperiksa dan dilanjutkan.',sumber:databasePelatihan_().getName()};
     const r=bacaSnapshotPratinjauJenjang_();
-    if(r.ringkasan.struktur_baru)throw Error('Sudah ada struktur Jenjang. Migrasi awal tidak boleh dijalankan ulang atau menimpa data.');
+    if(r.ringkasan.struktur_baru){
+      if(state)throw Error('Sudah ada struktur Jenjang. Migrasi awal tidak boleh dijalankan ulang atau menimpa data.');
+      pastikanStrukturJenjangSalinanLengkap_();
+      return {sukses:true,status:'PERLU_VERIFIKASI_SALINAN',versi:r.versi,sumber:r.sumber,masalah:r.ringkasan.masalah};
+    }
     return {sukses:true,status:'BELUM_DIMIGRASI',versi:r.versi,sumber:r.sumber,masalah:r.ringkasan.masalah,
       program:r.program.map(p=>({id:p.id,nama:p.nama,jenjang_lama:p.jenjang_lama,nama_jenjang:p.usulan||(!p.jenjang_lama?'Umum':''),status:p.status,jumlah_sesi:p.jumlah_sesi,jumlah_keikutsertaan:p.jumlah_keikutsertaan})),
       dapat_diproses:r.ringkasan.masalah===0&&r.program.every(p=>['usulan_tunggal','perlu_jenjang'].includes(p.status))};
+  }finally{lock.releaseLock();}
+}
+function pastikanStrukturJenjangSalinanLengkap_(){
+  if(!databasePelatihan_().getSheetByName('Jenjang')||
+     !['Sesi','Keikutsertaan'].every(n=>bacaHeaderJenjang_(n).includes('id_jenjang')))
+    throw Error('Sudah ada struktur Jenjang sebagian. Periksa sheet Jenjang serta kolom id_jenjang pada Sesi dan Keikutsertaan.');
+}
+function verifikasiStrukturJenjangSalinan(d){
+  if(!SpreadsheetApp.getActiveSpreadsheet()||(typeof konteksSesiPanitia_!=='undefined'&&konteksSesiPanitia_))
+    throw Error('Buka Persiapan Struktur Jenjang dari spreadsheet salinan dengan akun pemilik.');
+  wajibPemilikIndex_();
+  if(!d||d.salinan!==true||!d.versi)throw Error('Konfirmasi penggunaan spreadsheet salinan diperlukan.');
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const state=statusMigrasiJenjang_();
+    if(state&&state.status==='SELESAI'&&state.schema===1)return {sukses:true,pesan:'Struktur Jenjang sudah terverifikasi.'};
+    if(state)throw Error('Ada status migrasi tersimpan. Periksa melalui panel Persiapan Struktur Jenjang.');
+    pastikanStrukturJenjangSalinanLengkap_();
+    const snapshot=bacaSnapshotPratinjauJenjang_();
+    if(snapshot.versi!==d.versi)throw Error('Sumber berubah sejak diperiksa. Muat ulang panel.');
+    if(snapshot.ringkasan.masalah)throw Error('Ada masalah data atau transaksi. Lihat Manajemen Pelatihan → Pratinjau Pemetaan Jenjang.');
+    simpanStatusMigrasiJenjang_({schema:1,status:'SELESAI',sumber:'verifikasi_salinan',versi:snapshot.versi});
+    return {sukses:true,pesan:'Struktur Jenjang salinan berhasil diverifikasi.'};
   }finally{lock.releaseLock();}
 }
 function tulisAuditMigrasiJenjang_(state,status,payload,backup){
@@ -245,20 +272,52 @@ function halamanMigrasiJenjang_() {
     @media(max-width:650px){body{padding:14px}.header{align-items:flex-start;flex-direction:column}.card{padding:18px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.toolbar,.details-grid{display:flex;flex-direction:column}.pager{flex-wrap:wrap}.actions{width:100%}.actions button{flex:1}h1{font-size:22px}dialog{padding:18px}.dialog-head{top:-18px}.metadata{font-size:11px}}
   </style></head><body>
 <header class="header"><div><div class="eyebrow">Persiapan pada salinan database</div><h1>Struktur Jenjang Pelatihan</h1><p class="muted">Satu Jenjang awal untuk setiap program lama. Jenjang berikutnya ditambahkan melalui Pengelolaan.</p></div><button id="reload" type="button">Muat Ulang</button></header>
-<div class="notice">Gunakan <strong>salinan spreadsheet dan proyek Apps Script</strong>. Proses menambahkan sheet Jenjang serta kolom id_jenjang pada Sesi dan Keikutsertaan. ID lama, rumus, nilai dan histori tetap dipertahankan.</div>
+<div class="notice">Gunakan <strong>salinan spreadsheet dan proyek Apps Script</strong>. Migrasi awal menambahkan sheet Jenjang serta kolom id_jenjang pada Sesi dan Keikutsertaan. Untuk struktur yang sudah tersalin, panel memeriksa relasi sebelum mencatat status verifikasi.</div>
 <p id="status" role="status" aria-live="polite">Memuat pemeriksaan sumber…</p><p id="error" class="notice error" role="alert" hidden></p>
 <section id="mapping" class="card" hidden><h2>Pemetaan yang Akan Digunakan</h2><p id="source" class="muted"></p><div class="scroll"><table><thead><tr><th>Program</th><th>Sesi / Keikutsertaan</th><th>Nama Jenjang Tujuan</th></tr></thead><tbody id="rows"></tbody></table></div><p class="foot">Umum digunakan untuk program tanpa tingkatan. Periksa nama dan pastikan satu program lama tidak mencampur beberapa kelompok.</p></section>
 <section id="recovery" class="card" hidden><h2>Migrasi Tersimpan</h2><p id="recoveryInfo" class="break"></p><p class="muted">Kelanjutan memakai rencana dan cadangan sebelumnya. Data baru atau perubahan di luar rencana akan menghentikan proses.</p></section>
+<section id="verifyCopy" class="card" hidden>
+  <h2>Verifikasi Struktur Salinan</h2>
+  <p id="verifyInfo" class="muted"></p>
+  <p>Verifikasi memeriksa relasi data dan mencatat status untuk spreadsheet ini.</p>
+  <label><input id="verifyAgree" type="checkbox" style="width:auto;min-height:0"> Saya menggunakan salinan spreadsheet untuk pengujian.</label>
+  <button id="verify" class="primary" type="button" disabled>Verifikasi Struktur Salinan</button>
+</section>
 <section id="actions" class="card" hidden><label><input id="copy" type="checkbox" style="width:auto;min-height:0"> Saya menggunakan salinan spreadsheet/proyek untuk pengujian.</label><label><input id="reviewed" type="checkbox" style="width:auto;min-height:0"> Pemetaan telah diperiksa; setiap program lama merupakan satu kelompok Jenjang.</label><p>Cadangan rencana disimpan pada Riwayat_Validasi. Bila proses terputus, penulisan aplikasi ditahan sampai migrasi selesai atau persiapan yang belum mengubah struktur dibatalkan.</p><div class="actions"><button id="start" class="primary" type="button" disabled>Siapkan Struktur Jenjang</button><button id="resume" class="primary" type="button" hidden disabled>Periksa / Lanjutkan</button><button id="cancelPrepare" type="button" hidden>Batalkan Persiapan</button></div></section>
 <dialog id="confirm" aria-labelledby="confirmTitle"><h2 id="confirmTitle">Lanjutkan persiapan struktur Jenjang?</h2><p>Pastikan sumber adalah salinan database. Proses akan memakai pemetaan yang telah diperiksa dan mempertahankan data lama.</p><div class="actions"><button id="cancel" type="button" autofocus>Kembali</button><button id="approve" class="primary" type="button">Ya, Lanjutkan pada Salinan</button></div></dialog>
 <script>
 (function(){'use strict';const $=id=>document.getElementById(id);let state=null,busy=false,payload=null,action='';
 function rpc(name,...args){return new Promise((ok,bad)=>google.script.run.withSuccessHandler(ok).withFailureHandler(bad)[name](...args));}
 function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}
-function controls(){const agreed=$('copy').checked&&$('reviewed').checked;$('start').disabled=busy||!agreed||!state||!state.dapat_diproses;$('resume').disabled=busy||!agreed;$('reload').disabled=busy;$('cancelPrepare').disabled=busy;document.querySelectorAll('#rows input').forEach(i=>i.disabled=busy);}
-async function load(){if(busy)return;busy=true;state=null;$('mapping').hidden=$('recovery').hidden=$('actions').hidden=true;$('error').hidden=true;$('status').textContent='Memeriksa sumber…';controls();try{state=await rpc('muatPersiapanStrukturJenjang');if(!state||!state.sukses)throw Error('Hasil pemeriksaan belum tersedia.');$('status').textContent=state.pesan||'Periksa seluruh pemetaan sebelum menyiapkan struktur.';$('rows').replaceChildren();if(state.status==='BELUM_DIMIGRASI'){$('mapping').hidden=false;$('source').textContent=state.sumber+' · '+state.masalah+' masalah data';(state.program||[]).forEach(p=>{const tr=node('tr',''),name=node('td',p.nama+' · '+p.id),count=node('td',p.jumlah_sesi+' sesi / '+p.jumlah_keikutsertaan+' keikutsertaan'),cell=node('td',''),i=document.createElement('input');i.value=p.nama_jenjang;i.maxLength=100;i.required=true;i.dataset.program=p.id;i.setAttribute('aria-label','Jenjang tujuan '+p.nama);i.addEventListener('input',()=>{payload=null;$('reviewed').checked=false;controls();});cell.append(i);tr.append(name,count,cell);$('rows').append(tr);});$('actions').hidden=false;$('start').hidden=false;$('resume').hidden=$('cancelPrepare').hidden=true;if(!state.dapat_diproses)$('status').textContent='Ada masalah atau kelompok ambigu. Periksa panel pratinjau baca saja terlebih dahulu.';}else if(state.status!=='SELESAI'){$('recovery').hidden=$('actions').hidden=false;$('recoveryInfo').textContent=state.sumber+' · '+state.status+' · '+state.transaksi;$('start').hidden=true;$('resume').hidden=false;$('cancelPrepare').hidden=state.status!=='MENYIAPKAN';}}catch(e){$('status').textContent='Pemeriksaan belum berhasil.';$('error').textContent=e.message||'Gagal membaca data.';$('error').hidden=false;}finally{busy=false;controls();}}
+function controls(){const agreed=$('copy').checked&&$('reviewed').checked;$('start').disabled=busy||!agreed||!state||!state.dapat_diproses;$('resume').disabled=busy||!agreed;$('reload').disabled=busy;
+  $('verify').disabled=busy||!state||state.status!=='PERLU_VERIFIKASI_SALINAN'||Boolean(state.masalah)||!$('verifyAgree').checked;
+  $('cancelPrepare').disabled=busy;document.querySelectorAll('#rows input').forEach(i=>i.disabled=busy);}
+async function load(){if(busy)return;busy=true;state=null;$('mapping').hidden=$('recovery').hidden=$('actions').hidden=$('verifyCopy').hidden=true;$('verifyAgree').checked=false;$('error').hidden=true;$('status').textContent='Memeriksa sumber…';controls();try{state=await rpc('muatPersiapanStrukturJenjang');if(!state||!state.sukses)throw Error('Hasil pemeriksaan belum tersedia.');$('status').textContent=state.pesan||'Periksa seluruh pemetaan sebelum menyiapkan struktur.';$('rows').replaceChildren();
+if(state.status==='PERLU_VERIFIKASI_SALINAN'){
+  $('verifyCopy').hidden=false;
+  $('status').textContent='Struktur Jenjang ditemukan pada spreadsheet ini.';
+  $('verifyInfo').textContent=state.masalah
+    ?state.sumber+' · '+state.masalah+' masalah. Lihat menu Pratinjau Pemetaan Jenjang.'
+    :state.sumber+' · Relasi data lolos pemeriksaan.';
+}else if(state.status==='BELUM_DIMIGRASI'){$('mapping').hidden=false;$('source').textContent=state.sumber+' · '+state.masalah+' masalah data';(state.program||[]).forEach(p=>{const tr=node('tr',''),name=node('td',p.nama+' · '+p.id),count=node('td',p.jumlah_sesi+' sesi / '+p.jumlah_keikutsertaan+' keikutsertaan'),cell=node('td',''),i=document.createElement('input');i.value=p.nama_jenjang;i.maxLength=100;i.required=true;i.dataset.program=p.id;i.setAttribute('aria-label','Jenjang tujuan '+p.nama);i.addEventListener('input',()=>{payload=null;$('reviewed').checked=false;controls();});cell.append(i);tr.append(name,count,cell);$('rows').append(tr);});$('actions').hidden=false;$('start').hidden=false;$('resume').hidden=$('cancelPrepare').hidden=true;if(!state.dapat_diproses)$('status').textContent='Ada masalah atau kelompok ambigu. Periksa panel pratinjau baca saja terlebih dahulu.';}else if(state.status!=='SELESAI'){$('recovery').hidden=$('actions').hidden=false;$('recoveryInfo').textContent=state.sumber+' · '+state.status+' · '+state.transaksi;$('start').hidden=true;$('resume').hidden=false;$('cancelPrepare').hidden=state.status!=='MENYIAPKAN';}}catch(e){$('status').textContent='Pemeriksaan belum berhasil.';$('error').textContent=e.message||'Gagal membaca data.';$('error').hidden=false;}finally{busy=false;controls();}}
 async function run(){if(busy)return;busy=true;controls();$('error').hidden=true;$('status').textContent='Memeriksa dan menjalankan rencana. Jangan mengedit spreadsheet selama proses berlangsung…';try{const r=action==='start'?await rpc('mulaiMigrasiJenjang',payload):action==='resume'?await rpc('lanjutkanMigrasiJenjang'):await rpc('batalkanPersiapanMigrasiJenjang');$('status').textContent=r.pesan;payload=null;busy=false;await load();}catch(e){$('error').textContent=(e.message||'Hasil belum terkonfirmasi.')+' Klik Muat Ulang untuk memeriksa status tersimpan sebelum tindakan berikutnya.';$('error').hidden=false;$('status').textContent='Proses perlu diperiksa. Data tidak boleh dipindahkan secara manual.';}finally{busy=false;controls();}}
 function ask(type){if(busy)return;if(type!=='cancel'&&(!$('copy').checked||!$('reviewed').checked))return;action=type;if(type==='start'){if(!state||!state.dapat_diproses)return;const inputs=[...document.querySelectorAll('#rows input')];if(inputs.some(i=>!i.reportValidity()))return;payload=payload||{versi:state.versi,id_permintaan:crypto.randomUUID(),salinan:true,konfirmasi:true,pemetaan:inputs.map(i=>({id_program:i.dataset.program,nama_jenjang:i.value.trim()}))};}$('confirmTitle').textContent=type==='cancel'?'Batalkan persiapan sebelum perubahan struktur?':'Lanjutkan persiapan struktur Jenjang?';$('confirm').showModal();}
+async function verifyCopy(){
+  if($('verify').disabled)return;
+  busy=true;controls();$('error').hidden=true;
+  $('status').textContent='Memverifikasi relasi data pada salinan…';
+  try{
+    const result=await rpc('verifikasiStrukturJenjangSalinan',{salinan:true,versi:state.versi});
+    $('verifyCopy').hidden=true;
+    $('status').textContent=result.pesan;
+  }catch(e){
+    $('error').textContent=e.message||'Verifikasi belum berhasil.';
+    $('error').hidden=false;
+    $('status').textContent='Verifikasi perlu diperiksa.';
+  }finally{busy=false;controls();}
+}
+$('verify').addEventListener('click',verifyCopy);
+$('verifyAgree').addEventListener('change',controls);
 $('start').addEventListener('click',()=>ask('start'));$('resume').addEventListener('click',()=>ask('resume'));$('cancelPrepare').addEventListener('click',()=>ask('cancel'));$('cancel').addEventListener('click',()=>$('confirm').close());$('approve').addEventListener('click',()=>{$('confirm').close();run();});$('reload').addEventListener('click',()=>{payload=null;load();});['copy','reviewed'].forEach(id=>$(id).addEventListener('change',controls));load();
 }());
 </script></body></html>`;

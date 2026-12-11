@@ -1,5 +1,9 @@
 # Changelog
 
+## Verifikasi Struktur Jenjang untuk salinan GAS
+
+Pemilik dapat memverifikasi struktur Jenjang yang sudah ada melalui panel Persiapan Struktur Jenjang. Status verifikasi tersimpan untuk ID spreadsheet salinan setelah pemeriksaan struktur, relasi, dan transaksi lolos.
+
 ## Integrasi login dan Beranda Vercel tahap 2
 - Tambahkan jembatan GAS untuk login Google, Beranda baca-saja, dan keluar. Aktifkan melalui konfigurasi pada salinan GAS.
 
