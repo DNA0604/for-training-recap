@@ -2558,13 +2558,11 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         controls();
         renderLeavePeople();
         try {
-          const r = await rpc("muatKehadiranIndex", id);
+          const r = await rpc("muatKehadiranIndex", id, "izin");
           if (seq !== leaveSeq || !$("editDialog").open || mode !== "izin")
             return;
           if (!r || !r.sukses) throw Error("Data peserta tidak tersedia.");
-          leavePeople = r.peserta.filter(
-            (p) => String(p.status_peserta).toLowerCase() === "terdaftar",
-          );
+          leavePeople = r.peserta;
           leaveContext.jadwal = r.sesi;
           if (selected) {
             selected =
@@ -3757,13 +3755,10 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           id = behaviorContext.id_sesi;
         $("refreshBehaviorPeople").disabled = true;
         try {
-          const r = await rpc("muatKehadiranIndex", id);
+          const r = await rpc("muatKehadiranIndex", id, "peserta_perilaku");
           if (seq !== behaviorFormSeq || !$("behaviorDialog").open) return;
           if (!r || !r.sukses) throw Error("Data peserta tidak tersedia.");
-          behaviorPeople = r.peserta.filter(
-            (p) =>
-              p.sudah_datang && p.status_peserta.toLowerCase() === "terdaftar",
-          );
+          behaviorPeople = r.peserta;
           if (behaviorSelected) {
             const p = behaviorPeople.find(
               (p) =>
@@ -3818,18 +3813,11 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         $("cancelBehavior").disabled = false;
         $("behaviorDialog").showModal();
         try {
-          const [r, k] = await Promise.all([
-            rpc("muatCatatanPerilakuIndex", behaviorContext.id_sesi),
-            rpc("muatKehadiranIndex", behaviorContext.id_sesi),
-          ]);
+          const r = await rpc("muatKehadiranIndex", behaviorContext.id_sesi, "form_perilaku");
           if (seq !== behaviorFormSeq || !$("behaviorDialog").open) return;
-          if (!r || !r.sukses || !k || !k.sukses)
-            throw Error("Data formulir belum tersedia.");
+          if (!r || !r.sukses) throw Error("Data formulir belum tersedia.");
           behaviorIndicators = r.indikator;
-          behaviorPeople = k.peserta.filter(
-            (p) =>
-              p.sudah_datang && p.status_peserta.toLowerCase() === "terdaftar",
-          );
+          behaviorPeople = r.peserta;
           options(
             $("behaviorIndicator"),
             "Pilih indikator",

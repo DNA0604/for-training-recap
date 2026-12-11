@@ -3415,7 +3415,7 @@ function muatAwalIndex(){
   if(typeof bacaMentahJenjang_==='function'){const j=bacaMentahJenjang_('Jenjang',true);data.struktur_jenjang=Boolean(j);data.jenjang=j?j.records.map(r=>({id:String(r.id_jenjang),id_program:String(r.id_program),nama:String(r.nama_jenjang)})):[];}
   return (typeof saringAwalPanitia_==='function'?saringAwalPanitia_:v=>v)({sukses:true,zona_waktu:databasePelatihan_().getSpreadsheetTimeZone(),data:data,navigasi:navigasiPelatihan_()});
 }
-function muatKehadiranIndex(idSesi){
+function muatKehadiranIndex(idSesi,mode){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatKehadiranIndex');
   wajibPemilikIndex_();
   idSesi=String(idSesi||'').trim();
@@ -3436,19 +3436,45 @@ function muatKehadiranIndex(idSesi){
   const nama=new Map(peserta.map(p=>[String(p.id_peserta).trim(),String(p.nama_pegawai)]));
   function waktu(v){return v instanceof Date&&!isNaN(v.getTime())?formatTanggalBacaan_(v,zona,'yyyy-MM-dd HH:mm:ss'):String(v||'');}
   function jam(v){return v instanceof Date?formatTanggalBacaan_(v,zona,'HH:mm'):String(v||'');}
-  const drafManual=drafPresensiManualSesi_(idSesi);
   const archived=new Set(peserta.filter(pesertaDiarsipkan_).map(p=>String(p.id_peserta).trim()));
-  const rows=ikut.filter(t=>!archived.has(String(t.id_peserta).trim())).map(t=>{
+  const anggota=ikut.filter(t=>!archived.has(String(t.id_peserta).trim()));
+  const jadwal={id_sesi:idSesi,nama:String(s.nama_sesi),tanggal:s.tanggal_sesi instanceof Date?formatTanggalBacaan_(s.tanggal_sesi,zona,'yyyy-MM-dd'):String(s.tanggal_sesi||''),mulai:jam(s.jam_mulai),selesai:jam(s.jam_selesai)};
+  const identitas=t=>({id_keikutsertaan:String(t.id_keikutsertaan),nama:nama.get(String(t.id_peserta).trim())||'(peserta tidak ditemukan)',unit:String(t.unit_kerja_saat_pelatihan||'')});
+  const urutNama=(a,b)=>a.nama.localeCompare(b.nama,'id');
+  if(['izin','form_perilaku','peserta_perilaku'].includes(mode)){
+    const terdaftar=anggota.filter(t=>String(t.status_keikutsertaan).toLowerCase()==='terdaftar');
+    if(mode==='izin'){
+      const pilihan=terdaftar.map(t=>{
+        const p=identitas(t),item=map.get(p.id_keikutsertaan.trim());
+        return {...p,id_kehadiran:String(item?.k.id_kehadiran||''),versi:item?versiBarisIndex_(item.row):''};
+      }).sort(urutNama);
+      return {sukses:true,sesi:jadwal,peserta:pilihan};
+    }
+    const pilihan=terdaftar.flatMap(t=>{
+      const p=identitas(t),k=map.get(p.id_keikutsertaan.trim())?.k;
+      if(!k)return [];
+      const datang=k.waktu_datang_terverifikasi||k.waktu_datang,manual=statusPresensiManual_(k);
+      if(!(manual?manual.hadir:datang instanceof Date&&Number.isFinite(datang.getTime())))return [];
+      return [{...p,datang:waktu(k.waktu_datang),datang_verifikasi:waktu(k.waktu_datang_terverifikasi),
+        peringatan_waktu:peringatanWaktuKehadiran_(datang,k.waktu_pulang_terverifikasi||k.waktu_pulang,s.tanggal_sesi,zona)}];
+    }).sort(urutNama);
+    if(mode==='peserta_perilaku')return {sukses:true,peserta:pilihan};
+    const indikator=tabelIndex_('Indikator_Perilaku',['id_indikator','kode_indikator','definisi_indikator','jenis_indikator','status_indikator']).records;
+    return {sukses:true,zona_waktu:zona,waktu_sekarang:Utilities.formatDate(new Date(),zona,'yyyy-MM-dd HH:mm:ss'),
+      indikator:indikatorFormPerilakuIndex_(indikator),peserta:pilihan};
+  }
+  const drafManual=drafPresensiManualSesi_(idSesi);
+  const rows=anggota.map(t=>{
     const item=map.get(String(t.id_keikutsertaan).trim()),k=item?item.k:{};
     const datang=k.waktu_datang_terverifikasi||k.waktu_datang,pulang=k.waktu_pulang_terverifikasi||k.waktu_pulang;
     const manual=statusPresensiManual_(k),peringatan=peringatanWaktuKehadiran_(datang,pulang,s.tanggal_sesi,zona);
-    return {manual_pending:drafManual.get(String(t.id_keikutsertaan).trim())||null,manual:manual,tidak_hadir:!!manual&&!manual.hadir,id_keikutsertaan:String(t.id_keikutsertaan),nama:nama.get(String(t.id_peserta).trim())||'(peserta tidak ditemukan)',unit:String(t.unit_kerja_saat_pelatihan||''),status_peserta:String(t.status_keikutsertaan||''),id_kehadiran:String(k.id_kehadiran||''),versi:item?versiBarisIndex_(item.row):'',datang:waktu(k.waktu_datang),pulang:waktu(k.waktu_pulang),datang_verifikasi:waktu(k.waktu_datang_terverifikasi),pulang_verifikasi:waktu(k.waktu_pulang_terverifikasi),terlambat_menit:(k.waktu_datang_terverifikasi||k.waktu_datang) instanceof Date ? Math.max(0,((k.waktu_datang_terverifikasi||k.waktu_datang).getTime()-awalSesiIndex)/60000) : null,sudah_datang:manual?manual.hadir:datang instanceof Date&&Number.isFinite(datang.getTime()),peringatan_waktu:peringatan,toleransi_datang_menit:10,status:manual?(manual.hadir?'lengkap':manual.status):peringatan?'perlu_verifikasi':String(k.status_kehadiran||'belum_absen'),durasi_diakui:k.durasi_diakui_menit === '' || k.durasi_diakui_menit == null ? null : Number(k.durasi_diakui_menit),jp:k.jp_diakui_presisi === '' || k.jp_diakui_presisi == null ? null : Number(k.jp_diakui_presisi),status_jp:peringatan?'perlu_verifikasi':String(k.status_perhitungan_ulang||''),alasan_jp:peringatan||String(k.alasan_perhitungan_ulang||'')};
-  }).sort((a,b)=>a.nama.localeCompare(b.nama,'id'));
+    return {manual_pending:drafManual.get(String(t.id_keikutsertaan).trim())||null,manual:manual,tidak_hadir:!!manual&&!manual.hadir,...identitas(t),status_peserta:String(t.status_keikutsertaan||''),id_kehadiran:String(k.id_kehadiran||''),versi:item?versiBarisIndex_(item.row):'',datang:waktu(k.waktu_datang),pulang:waktu(k.waktu_pulang),datang_verifikasi:waktu(k.waktu_datang_terverifikasi),pulang_verifikasi:waktu(k.waktu_pulang_terverifikasi),terlambat_menit:(k.waktu_datang_terverifikasi||k.waktu_datang) instanceof Date ? Math.max(0,((k.waktu_datang_terverifikasi||k.waktu_datang).getTime()-awalSesiIndex)/60000) : null,sudah_datang:manual?manual.hadir:datang instanceof Date&&Number.isFinite(datang.getTime()),peringatan_waktu:peringatan,toleransi_datang_menit:10,status:manual?(manual.hadir?'lengkap':manual.status):peringatan?'perlu_verifikasi':String(k.status_kehadiran||'belum_absen'),durasi_diakui:k.durasi_diakui_menit === '' || k.durasi_diakui_menit == null ? null : Number(k.durasi_diakui_menit),jp:k.jp_diakui_presisi === '' || k.jp_diakui_presisi == null ? null : Number(k.jp_diakui_presisi),status_jp:peringatan?'perlu_verifikasi':String(k.status_perhitungan_ulang||''),alasan_jp:peringatan||String(k.alasan_perhitungan_ulang||'')};
+  }).sort(urutNama);
   const kodeIzin=new Set(tabelIndex_('Indikator_Perilaku',['id_indikator','kode_indikator']).records.filter(i=>String(i.kode_indikator).trim()==='IZIN_SESI').map(i=>String(i.id_indikator).trim()));
   const pesertaSesi=new Set(rows.map(r=>r.id_keikutsertaan.trim()));
   const izinSesi=tabelIndex_('Catatan_Perilaku',['id_sesi','id_keikutsertaan','id_indikator','status_validasi']).records.filter(c=>String(c.id_sesi).trim()===idSesi&&pesertaSesi.has(String(c.id_keikutsertaan).trim())&&kodeIzin.has(String(c.id_indikator).trim())&&String(c.status_validasi).trim().toLowerCase()!=='ditolak');
   const ringkasan={terlambat:rows.filter(r=>r.manual?r.manual.terlambat:!r.peringatan_waktu&&Number.isFinite(r.terlambat_menit)&&r.terlambat_menit>10).length,izin:new Set(izinSesi.map(c=>String(c.id_keikutsertaan).trim()).concat(rows.filter(r=>r.manual&&r.manual.status==='izin').map(r=>r.id_keikutsertaan.trim()))).size};
-  return {sukses:true,zona_waktu:zona,ringkasan:ringkasan,sesi:{id_sesi:idSesi,nama:String(s.nama_sesi),dibatalkan:String(s.status_sesi||'').trim()==='dibatalkan',nama_pengajar:typeof namaPengajarRingkasan_==='function'?namaPengajarRingkasan_(s):'Belum ditetapkan',tanggal:s.tanggal_sesi instanceof Date?formatTanggalBacaan_(s.tanggal_sesi,zona,'yyyy-MM-dd'):String(s.tanggal_sesi||''),mulai:jam(s.jam_mulai),selesai:jam(s.jam_selesai)},peserta:rows};
+  return {sukses:true,zona_waktu:zona,ringkasan:ringkasan,sesi:{...jadwal,dibatalkan:String(s.status_sesi||'').trim()==='dibatalkan',nama_pengajar:typeof namaPengajarRingkasan_==='function'?namaPengajarRingkasan_(s):'Belum ditetapkan'},peserta:rows};
 }
 function dataKoreksiIndex_(d){
   if(!d||!String(d.id_kehadiran||'').trim()||!String(d.versi||'').trim())throw new Error('Pilih kehadiran yang sudah tercatat.');
@@ -3760,6 +3786,10 @@ function bangunRekapJPProgramIndex_(idProgram,ringkas,target){
   return {nilai_akhir:{sukses:akhir.sukses,tersedia:akhir.tersedia,aturan:akhir.aturan||null,pesan:akhir.pesan||''},sukses:true,id_program:idProgram,nama_program:txt(program[0].nama_program),jp_acuan:masalah.length||new Set(sesi.map(t=>txt(t.id_jenjang))).size>1?null:totalMenit/45,jumlah_sesi:meta.length,sesi_diabaikan:diabaikan,masalah:masalah,peserta:pesertaHasil};
 }
 
+function indikatorFormPerilakuIndex_(indikator){
+  const txt=v=>String(v==null?'':v).trim();
+  return indikator.filter(i=>txt(i.status_indikator).toLowerCase()==='aktif'&&txt(i.kode_indikator)!=='IZIN_SESI').map(i=>({id:txt(i.id_indikator),kode:txt(i.kode_indikator),definisi:txt(i.definisi_indikator),jenis:txt(i.jenis_indikator)}));
+}
 function muatCatatanPerilakuIndex(idSesi){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatCatatanPerilakuIndex');
   wajibPemilikIndex_();idSesi=String(idSesi||'').trim();
@@ -3774,7 +3804,7 @@ function muatCatatanPerilakuIndex(idSesi){
   const hadir=tabelIndex_('Kehadiran',['id_sesi','id_keikutsertaan','waktu_datang','waktu_datang_terverifikasi']).records.filter(k=>txt(k.id_sesi)===idSesi);
   const data=tabelIndex_('Catatan_Perilaku',['id_catatan','id_sesi','id_keikutsertaan','id_indikator','waktu_kejadian','keterangan','bukti_pendukung','sumber_catatan','status_validasi','poin_diusulkan','poin_disahkan']).records.filter(c=>txt(c.id_sesi)===idSesi);
   const waktu=v=>v instanceof Date&&!isNaN(v.getTime())?Utilities.formatDate(v,zona,'yyyy-MM-dd HH:mm:ss'):txt(v);
-  return {sukses:true,zona_waktu:zona,waktu_sekarang:Utilities.formatDate(new Date(),zona,'yyyy-MM-dd HH:mm:ss'),indikator:indikator.filter(i=>txt(i.status_indikator).toLowerCase()==='aktif'&&txt(i.kode_indikator)!=='IZIN_SESI').map(i=>({id:txt(i.id_indikator),kode:txt(i.kode_indikator),definisi:txt(i.definisi_indikator),jenis:txt(i.jenis_indikator)})),catatan:data.map(c=>{const i=imap.get(txt(c.id_indikator))||{};const refs=hadir.filter(k=>txt(k.id_keikutsertaan)===txt(c.id_keikutsertaan));const datang=refs.length===1?(refs[0].waktu_datang_terverifikasi||refs[0].waktu_datang):null;return {id:txt(c.id_catatan),id_tugas:txt(c.id_tugas),durasi_kejadian:c.durasi_kejadian_menit===''||c.durasi_kejadian_menit==null?null:Number(c.durasi_kejadian_menit),waktu_datang_pembanding:waktu(datang),versi:versiBarisIndex_(c),alasan_validasi:txt(c.alasan_validasi),divalidasi_oleh:txt(c.divalidasi_oleh),divalidasi_pada:waktu(c.divalidasi_pada),id_keikutsertaan:txt(c.id_keikutsertaan),nama:links.get(txt(c.id_keikutsertaan))||'(relasi peserta tidak sesuai program)',indikator:txt(i.definisi_indikator)||txt(c.id_indikator),kode:txt(i.kode_indikator),jenis:txt(i.jenis_indikator),waktu:waktu(c.waktu_kejadian),keterangan:txt(c.keterangan),bukti:txt(c.bukti_pendukung),sumber:txt(c.sumber_catatan),status:txt(c.status_validasi)||'belum_divalidasi',poin:c.poin_disahkan===''||c.poin_disahkan==null?null:Number(c.poin_disahkan),mulai_izin:waktu(c.waktu_mulai_izin),selesai_izin:waktu(c.waktu_selesai_izin),durasi_izin_menit:c.waktu_mulai_izin instanceof Date&&c.waktu_selesai_izin instanceof Date&&c.waktu_selesai_izin>c.waktu_mulai_izin?(c.waktu_selesai_izin-c.waktu_mulai_izin)/60000:null,status_pengurangan_jp:txt(c.status_pengurangan_jp)};}).sort((a,b)=>b.waktu.localeCompare(a.waktu))};
+  return {sukses:true,zona_waktu:zona,waktu_sekarang:Utilities.formatDate(new Date(),zona,'yyyy-MM-dd HH:mm:ss'),indikator:indikatorFormPerilakuIndex_(indikator),catatan:data.map(c=>{const i=imap.get(txt(c.id_indikator))||{};const refs=hadir.filter(k=>txt(k.id_keikutsertaan)===txt(c.id_keikutsertaan));const datang=refs.length===1?(refs[0].waktu_datang_terverifikasi||refs[0].waktu_datang):null;return {id:txt(c.id_catatan),id_tugas:txt(c.id_tugas),durasi_kejadian:c.durasi_kejadian_menit===''||c.durasi_kejadian_menit==null?null:Number(c.durasi_kejadian_menit),waktu_datang_pembanding:waktu(datang),versi:versiBarisIndex_(c),alasan_validasi:txt(c.alasan_validasi),divalidasi_oleh:txt(c.divalidasi_oleh),divalidasi_pada:waktu(c.divalidasi_pada),id_keikutsertaan:txt(c.id_keikutsertaan),nama:links.get(txt(c.id_keikutsertaan))||'(relasi peserta tidak sesuai program)',indikator:txt(i.definisi_indikator)||txt(c.id_indikator),kode:txt(i.kode_indikator),jenis:txt(i.jenis_indikator),waktu:waktu(c.waktu_kejadian),keterangan:txt(c.keterangan),bukti:txt(c.bukti_pendukung),sumber:txt(c.sumber_catatan),status:txt(c.status_validasi)||'belum_divalidasi',poin:c.poin_disahkan===''||c.poin_disahkan==null?null:Number(c.poin_disahkan),mulai_izin:waktu(c.waktu_mulai_izin),selesai_izin:waktu(c.waktu_selesai_izin),durasi_izin_menit:c.waktu_mulai_izin instanceof Date&&c.waktu_selesai_izin instanceof Date&&c.waktu_selesai_izin>c.waktu_mulai_izin?(c.waktu_selesai_izin-c.waktu_mulai_izin)/60000:null,status_pengurangan_jp:txt(c.status_pengurangan_jp)};}).sort((a,b)=>b.waktu.localeCompare(a.waktu))};
 }
 function simpanCatatanPerilakuIndex(d){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('simpanCatatanPerilakuIndex');

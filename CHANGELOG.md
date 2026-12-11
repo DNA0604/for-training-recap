@@ -1,5 +1,8 @@
 # Changelog
 
+## Pemuatan formulir Monitoring
+- Catat Izin hanya memuat daftar peserta aktif, jadwal, serta ID dan versi kehadiran. Catat Perilaku memuat indikator dan daftar peserta dalam satu permintaan.
+
 ## 11 Desember 2026 — Daftar ulang akun dan akses Google
 - Siapkan tautan OAuth saat halaman pendaftaran dimuat agar Daftar dengan Google langsung membuka pemilihan akun.
 - Izinkan akun berstatus dihapus mendaftar ulang dengan identitas Google dan ID pengguna yang sama. Aktifkan peran utama terakhir. Penugasan dan peran tambahan lama perlu diberikan kembali.

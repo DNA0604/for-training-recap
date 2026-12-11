@@ -2,6 +2,9 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Pemuatan formulir Monitoring
+Catat Izin dan Catat Perilaku memakai respons khusus pada muatKehadiranIndex. Pada simulasi 500 peserta dan empat sesi, payload izin turun dari 307.262 ke 98.643 byte dan payload awal perilaku turun dari 307.459 ke 92.696 byte. Formulir perilaku membaca Kehadiran sekali per pembukaan. Tabel Monitoring tetap memakai respons penuh. Ganti Code.gs dan Index.html bersama dari branch perf/pemuatan-form-monitoring. Durasi di GAS belum diukur.
+
 ## Daftar ulang akun dan akses Google — 11 Desember 2026
 Daftar Akses Login menyiapkan tautan OAuth di latar belakang dan menampilkan Daftar dengan Google serta Kembali ke Halaman Masuk. Akun dihapus dapat mendaftar ulang dengan identitas Google terverifikasi yang sama. ID dan peran utama terakhir dipakai kembali. Hanya penugasan Jenjang, sesi mengajar dan peran tambahan yang diberikan setelah daftar ulang yang berlaku untuk akses. Riwayat lama tetap tercatat. Waktu daftar ulang dicatat dalam jurnal Riwayat_Akses dan dipakai sebagai batas penugasan. Akun nonaktif tetap melalui reaktivasi. Ganti Akses.gs dan Evaluasi.gs dari branch feat/daftar-ulang-akses.
 

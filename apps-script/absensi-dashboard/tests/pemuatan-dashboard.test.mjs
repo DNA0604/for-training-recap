@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {sessionHarness,plain} from './support/sesi-harness.mjs';
 import {pengajarHarness} from './support/pengajar-harness.mjs';
+import {loadingHarness} from './support/pemuatan-audit-harness.mjs';
 
 const recap=[{nama:'muatRekapJPProgramIndex',args:['PRG001']},{nama:'muatNilaiPerilakuProgramIndex',args:['PRG001']}];
 const history=[{nama:'muatPengajuanKoreksiPanitia',args:[]},{nama:'muatDaftarVerifikasiSesiPanitia',args:[]}];
@@ -76,4 +77,19 @@ test('compact recap keeps summary and CSV fields while detail is fetched for one
  }
  assert.throws(()=>h.call(h.staff,'muatRincianRekapPesertaIndex',id,'KST003'),/AKSES_DITOLAK/);
  assert.throws(()=>batch(h,h.staff,[{nama:'muatRekapJPProgramIndex',args:[id,'lain']}]),/Kelompok pembacaan/);
+});
+
+test('Form Monitoring mempertahankan peserta, versi izin, indikator, dan batas Jenjang',()=>{
+ const h=loadingHarness(22),staff=h.staff;
+ const get=(id,mode)=>h.call(staff,'muatKehadiranIndex',id,mode);
+ const full=get('SES001'),active=full.peserta.filter(p=>p.status_peserta==='terdaftar');
+ const leave=get('SES001','izin'),behavior=get('SES001','form_perilaku');
+ assert.ok(active.some(p=>p.manual?.hadir));
+ assert.ok(active.some(p=>p.manual&&!p.manual.hadir));
+ assert.deepEqual(leave.peserta,active.map(({id_keikutsertaan,nama,unit,id_kehadiran,versi})=>({id_keikutsertaan,nama,unit,id_kehadiran,versi})));
+ assert.deepEqual(leave.sesi,{id_sesi:full.sesi.id_sesi,nama:full.sesi.nama,tanggal:full.sesi.tanggal,mulai:full.sesi.mulai,selesai:full.sesi.selesai});
+ assert.deepEqual(behavior.peserta,active.filter(p=>p.sudah_datang).map(({id_keikutsertaan,nama,unit,datang,datang_verifikasi,peringatan_waktu})=>({id_keikutsertaan,nama,unit,datang,datang_verifikasi,peringatan_waktu})));
+ assert.deepEqual(behavior.indikator,h.call(staff,'muatCatatanPerilakuIndex','SES001').indikator);
+ assert.deepEqual(get('SES001','peserta_perilaku'),{sukses:true,peserta:behavior.peserta});
+ for(const mode of ['izin','form_perilaku','peserta_perilaku'])assert.throws(()=>get('SES002',mode),/AKSES_DITOLAK/);
 });
