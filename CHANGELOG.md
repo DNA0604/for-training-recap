@@ -1,5 +1,8 @@
 # Changelog
 
+## Prototipe frontend Vercel
+- Tambahkan halaman masuk demonstrasi, Beranda responsif, dan fungsi API berisi data simulasi pada folder vercel-preview.
+
 ## Pemuatan saat menyimpan catatan perilaku
 - Gunakan kembali pembacaan Riwayat_Validasi sebelum penulisan. Pemeriksaan duplikat tugas menggunakan daftar sesi dan indikator yang telah dibaca.
 - Tambahkan waktu tunggu lock, pemeriksaan transaksi, baca data, audit, simpan, dan verifikasi pada log WAKTU.
