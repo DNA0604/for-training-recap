@@ -1,6 +1,11 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import beranda from './api/beranda.js';
+import masuk from './api/masuk.js';
+import callback from './api/callback.js';
+import keluar from './api/keluar.js';
+
+const api = new Map(Object.entries({ beranda, masuk, callback, keluar }));
 
 const pages = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -13,7 +18,8 @@ const pages = new Map([
 
 createServer(async (req, res) => {
   const path = req.url.split('?')[0];
-  if (path === '/api/beranda') {
+  const handler = path.startsWith('/api/') ? api.get(path.slice(5)) : null;
+  if (handler) {
     res.status = (code) => {
       res.statusCode = code;
       return res;
@@ -22,7 +28,7 @@ createServer(async (req, res) => {
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.end(JSON.stringify(value));
     };
-    beranda(req, res);
+    await handler(req, res);
     return;
   }
   const asset = pages.get(path);

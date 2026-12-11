@@ -1,0 +1,51 @@
+/** Jalur uji Vercel. Aktif hanya pada salinan database yang dikonfigurasi pemilik. */
+var jembatanVercelAktif_='';
+function konfigurasiVercelUji_(){
+  const raw=PropertiesService.getScriptProperties().getProperty('VERCEL_UJI_CONFIG');
+  if(!raw)throw Error('Konfigurasi belum aktif.');
+  const c=JSON.parse(raw);
+  if(c.id_database!==databasePelatihan_().getId()||!/^[a-f0-9]{64}$/i.test(c.secret||'')||
+     !/^[\w-]+\.apps\.googleusercontent\.com$/.test(c.client_id||'')||typeof c.client_secret!=='string'||!c.client_secret||
+     !/^https:\/\/[a-z0-9-]+\.vercel\.app\/api\/callback$/.test(c.callback||'')||!aplikasiPanitiaAktif_())
+    throw Error('Konfigurasi belum aktif.');
+  return c;
+}
+function oauthVercelUji_(){
+  const c=konfigurasiVercelUji_();
+  return {client_id:c.client_id,client_secret:c.client_secret,callback:c.callback};
+}
+function hasilVercelUji_(r){return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);}
+function doPost(e){
+  try{
+    const input=e?.postData?.contents;
+    if(typeof input!=='string'||input.length>8000)return hasilVercelUji_({sukses:false,kode:'DITOLAK'});
+    const c=konfigurasiVercelUji_(),envelope=JSON.parse(input);
+    const {payload,signature}=envelope;
+    if(typeof payload!=='string'||typeof signature!=='string'||!/^[a-f0-9]{64}$/.test(signature))
+      return hasilVercelUji_({sukses:false,kode:'DITOLAK'});
+    const expected=Utilities.computeHmacSha256Signature(payload,c.secret,Utilities.Charset.UTF_8)
+      .map(b=>(b&255).toString(16).padStart(2,'0')).join('');
+    let different=0;
+    for(let i=0;i<expected.length;i++)different|=expected.charCodeAt(i)^signature.charCodeAt(i);
+    if(different)return hasilVercelUji_({sukses:false,kode:'DITOLAK'});
+    const {aksi,waktu,data}=JSON.parse(payload);
+    if(!Number.isFinite(waktu)||Math.abs(Date.now()-waktu)>120000||!['masuk','callback','beranda','keluar'].includes(aksi))
+      return hasilVercelUji_({sukses:false,kode:'DITOLAK'});
+    jembatanVercelAktif_='vercel_uji';
+    try{
+      if(aksi==='masuk')return hasilVercelUji_(mulaiAlurGoogleAkses_('vercel_uji',oauthVercelUji_));
+      if(aksi==='callback'){
+        const {token,expires}=tukarLoginGoogleAkses_(data,'vercel_uji',oauthVercelUji_);
+        return hasilVercelUji_({sukses:true,token,expires});
+      }
+      const token=data?.token;
+      if(!/^[a-f0-9]{64}$/i.test(token||''))return hasilVercelUji_({sukses:false,kode:'SESI_DIPERLUKAN'});
+      if(aksi==='keluar')return hasilVercelUji_(keluarAplikasiPanitia(token));
+      const r=panggilAplikasiPanitia({token,nama:'muatBerandaIndex',args:[]});
+      return hasilVercelUji_({sukses:r.sukses,ringkasan:r.ringkasan,program:r.program,agenda:r.agenda});
+    }finally{jembatanVercelAktif_='';}
+  }catch(e){
+    const message=String(e?.message||'');
+    return hasilVercelUji_({sukses:false,kode:/^SESI_|^PERAN_BERUBAH/.test(message)?'SESI_DIPERLUKAN':'GAGAL'});
+  }
+}

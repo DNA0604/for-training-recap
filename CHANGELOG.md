@@ -1,5 +1,8 @@
 # Changelog
 
+## Integrasi login dan Beranda Vercel tahap 2
+- Tambahkan jembatan GAS untuk login Google, Beranda baca-saja, dan keluar. Aktifkan melalui konfigurasi pada salinan GAS.
+
 ## Prototipe frontend Vercel
 - Tambahkan halaman masuk demonstrasi, Beranda responsif, dan fungsi API berisi data simulasi pada folder vercel-preview.
 

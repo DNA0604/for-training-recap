@@ -1,17 +1,39 @@
-# Uji coba Vercel tahap 1
+# Uji coba Vercel tahap 2
 
-Proyek ini menampilkan login demonstrasi dan Beranda Monitoring Pelatihan Pegawai. Tombol Masuk ke demo membuka Beranda di tab yang sama. Beranda mengambil data sintetis dari fungsi `GET /api/beranda`. Ringkasan dan Daftar Program memakai hasil pemuatan yang sama.
+Frontend Vercel masuk dengan Google dan memuat Beranda dari salinan Google Apps Script. Proyek tahap 1 tetap berada di branch `feat/vercel-tahap-1`. Tahap 2 memakai proyek Vercel terpisah dan salinan spreadsheet untuk uji.
 
-Tahap ini memakai data sintetis dan penyimpanan browser untuk navigasi demo. Integrasi Google Login, sesi aplikasi, dan koneksi ke spreadsheet dijadwalkan untuk tahap terpisah menggunakan salinan GAS.
+## Siapkan salinan GAS
 
-## Pratinjau lokal
+1. Konfirmasi spreadsheet utama dan spreadsheet akses adalah salinan dengan data uji. Di proyek GAS salinan, pasang **Akses.gs** dan tambahkan script **VercelUji.gs** dari branch `feat/vercel-tahap-2`. Pertahankan konfigurasi Google dan jalur login GAS yang sudah bekerja untuk salinan tersebut.
+2. Daftarkan akun penguji dan tautkan identitas Google melalui login salinan GAS. Integrasi tahap ini menerima akun yang sudah aktif dan tertaut.
+3. Di Google Cloud, siapkan OAuth Client bertipe Web application untuk uji. Tambahkan redirect URI `https://NAMA-PROYEK-UJI.vercel.app/api/callback`. Gunakan nama domain aktual dari proyek Vercel tahap 2. Jika OAuth berstatus Testing, tambahkan akun penguji ke daftar test users.
+4. Buat kunci baru 64 digit heksadesimal, misalnya dengan `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Simpan melalui pengaturan, di luar repository dan percakapan.
+5. Pada **Apps Script → Project Settings → Script Properties** salinan, isi `VERCEL_UJI_CONFIG` dengan JSON berikut dan ganti semua nilai contoh.
 
-Jalankan `npm run preview --prefix vercel-preview` dari root repository, lalu buka alamat lokal port 3000. Rute frontend dan fungsi API yang sama digunakan saat pengujian lokal.
+```json
+{
+  "id_database": "ID_SPREADSHEET_UTAMA_SALINAN",
+  "secret": "KUNCI_HEKSADESIMAL_64_DIGIT",
+  "client_id": "CLIENT_ID_UJI.apps.googleusercontent.com",
+  "client_secret": "CLIENT_SECRET_UJI",
+  "callback": "https://NAMA-PROYEK-UJI.vercel.app/api/callback"
+}
+```
 
-## Deployment uji di Vercel
+Perbarui versi deployment salinan. Jalankan sebagai pemilik agar GAS dapat membaca spreadsheet salinan. Endpoint perlu dapat dijangkau dari server Vercel melalui URL `/exec` tanpa redirect login Google pada permintaan server. Jalur JSON memverifikasi tanda tangan dan hanya menerima operasi masuk, callback, Beranda, dan keluar. Mode login panitia harus aktif.
 
-Buat proyek uji terpisah untuk branch `feat/vercel-tahap-1`. Tetapkan **Root Directory** ke `vercel-preview` dan **Framework Preset** ke **Other**. Konfigurasi dalam folder memilih `public` untuk berkas statis dan `api/beranda.js` untuk fungsi server. Setelan Build Command dan variabel lingkungan dapat dibiarkan kosong untuk tahap ini.
+## Siapkan proyek Vercel tahap 2
 
-Jika memakai Vercel CLI, gunakan working directory `vercel-preview` pada branch yang sama setelah masuk ke akun Vercel. Perintah `vercel` membuat preview deployment.
+Gunakan branch `feat/vercel-tahap-2` dan **Root Directory** `vercel-preview`, atau jalankan Vercel CLI dari folder itu. Tetapkan **Framework Preset** ke **Other**. Siapkan nama alias baru agar demo tahap 1 bisa tetap dipakai. Pada Environment Variables proyek Vercel, masukkan:
 
-Setelah deployment, buka halaman awal pada desktop dan ponsel. Pilih Masuk ke demo, periksa angka dan agenda, lalu pindah ke Daftar Program dan kembali ke Ringkasan. Uji juga dengan memuat ulang Beranda dan menekan Keluar dari demo.
+- `GAS_PREVIEW_URL` dengan alamat `/exec` milik salinan GAS.
+- `GAS_PREVIEW_SECRET` dengan kunci heksadesimal yang sama dengan `secret` di Script Properties.
+
+Setel variabel untuk jenis deployment yang akan diuji, lalu deploy. Buka domain yang sama dengan callback OAuth. Pengujian lokal terhadap UI menggunakan `npm run preview --prefix vercel-preview`. Login Google penuh memerlukan HTTPS dan redirect URI yang telah didaftarkan.
+
+## Uji penerimaan
+
+- Buka `/beranda` tanpa sesi dan pastikan alur kembali ke halaman masuk.
+- Masuk dengan Admin dan Petugas Kelas atau Pengajar yang ada di salinan. Bandingkan program dan agenda dengan Beranda GAS masing-masing akun.
+- Klik Keluar, lalu pastikan Beranda kembali meminta login.
+- Catat waktu sampai halaman tampil dan total waktu sampai ringkasan terlihat. Bandingkan dengan log `muatBerandaIndex` pada GAS salinan.

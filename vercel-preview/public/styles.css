@@ -11,7 +11,7 @@
 [hidden] { display: none !important; }
 body, h1, h2, h3, p, ul { margin: 0; }
 button { font: inherit; cursor: pointer; }
-button:focus-visible { outline: 3px solid #4386b9; outline-offset: 3px; }
+button:focus-visible, a:focus-visible { outline: 3px solid #4386b9; outline-offset: 3px; }
 h1, h2, h3 { line-height: 1.18; }
 
 .login {
@@ -70,7 +70,7 @@ h1, h2, h3 { line-height: 1.18; }
 }
 .primary { border: 1px solid var(--navy); background: var(--navy); color: white; }
 .primary:hover { background: #294778; }
-.login-card .primary { display: flex; justify-content: space-between; width: 100%; margin-top: 1.5rem; }
+.login-card .primary { display: flex; justify-content: space-between; width: 100%; margin-top: 1.5rem; text-decoration: none; }
 .secondary { border: 1px solid var(--line); background: white; color: var(--navy); }
 .secondary:hover { background: #edf4fc; }
 

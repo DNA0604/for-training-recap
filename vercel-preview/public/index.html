@@ -21,10 +21,11 @@
         <p>Pantau program, peserta, dan sesi pelatihan dalam satu beranda.</p>
       </div>
       <section class="login-card" aria-labelledby="login-title">
-        <span class="demo-label">Pratinjau dengan data simulasi</span>
+        <span class="demo-label">Uji integrasi GAS</span>
         <h2 id="login-title">Selamat datang.</h2>
-        <p>Buka Beranda untuk mencoba tampilan dashboard di desktop dan ponsel.</p>
-        <button class="primary" id="enter" type="button">Masuk ke demo <span aria-hidden="true">→</span></button>
+        <p>Masuk dengan akun Google yang sudah tertaut pada salinan GAS.</p>
+        <p id="login-error" role="alert" hidden>Login belum berhasil. Periksa akun dan pengaturan salinan GAS, lalu coba lagi.</p>
+        <a class="primary" id="enter" href="/api/masuk">Masuk dengan Google <span aria-hidden="true">→</span></a>
       </section>
     </div>
   </main>
@@ -36,13 +37,13 @@
           <img src="/assets/komdigi.png" width="40" height="40" alt="Logo Komdigi">
           <p>Monitoring Pelatihan Pegawai<small>Pusat Pengembangan Aparatur Komdigi</small></p>
         </div>
-        <button id="logout" class="secondary" type="button">Keluar dari demo</button>
+        <button id="logout" class="secondary" type="button">Keluar</button>
       </div>
     </header>
     <main class="frame dashboard-main">
       <div class="home-heading">
         <div><h1 id="dashboard-title" tabindex="-1">Beranda</h1><p>Ringkasan pelaksanaan program pelatihan.</p></div>
-        <span class="demo-label">Data simulasi</span>
+        <span class="demo-label">Salinan GAS</span>
       </div>
       <nav class="view-tabs" aria-label="Bagian dashboard">
         <button type="button" data-view="ringkasan" aria-controls="ringkasan" aria-current="page">Ringkasan</button>

@@ -1,5 +1,4 @@
 const byId = (id) => document.getElementById(id);
-const sessionKey = 'monitoring-demo-access';
 const tabs = [...document.querySelectorAll('[data-view]')];
 const login = byId('login');
 const dashboard = byId('dashboard');
@@ -30,20 +29,23 @@ function render(data) {
     card.append(element('strong', new Intl.NumberFormat('id-ID').format(data.ringkasan[key])), element('span', label));
     return card;
   }));
-  byId('agenda').replaceChildren(...data.agenda.map((item) => {
+  const agenda = data.agenda.map((item) => {
     const li = element('li');
     const description = element('div');
-    description.append(element('h3', item.nama), element('p', item.program));
-    li.append(description, element('span', item.hari + ' · ' + item.waktu));
+    description.append(element('h3', item.nama), element('p', item.nama_program));
+    li.append(description, element('span', item.tanggal + ' · ' + item.mulai + '–' + item.selesai));
     return li;
-  }));
-  byId('programs').replaceChildren(...data.program.map((item) => {
+  });
+  byId('agenda').replaceChildren(...(agenda.length ? agenda : [element('li', 'Belum ada agenda yang ditampilkan.')]));
+  const programs = data.program.map((item) => {
     const li = element('li');
     const description = element('div');
     description.append(element('h3', item.nama), element('p', item.kategori + ' · ' + item.peserta + ' peserta · ' + item.sesi + ' sesi'));
-    li.append(description, element('span', item.status, 'demo-label status'));
+    const label = {aktif:'Aktif', selesai:'Selesai', draft:'Draf'}[item.status] || item.status;
+    li.append(description, element('span', label, 'demo-label status'));
     return li;
-  }));
+  });
+  byId('programs').replaceChildren(...(programs.length ? programs : [element('li', 'Belum ada program dalam cakupan akun ini.')]));
 }
 
 async function loadHome() {
@@ -55,6 +57,10 @@ async function loadHome() {
   status.textContent = 'Memuat ringkasan…';
   try {
     const response = await fetch('/api/beranda', { signal: pending.signal });
+    if (response.status === 401) {
+      if (!pending.signal.aborted) location.replace('/');
+      return;
+    }
     if (!response.ok) throw Error();
     const data = await response.json();
     if (!data.sukses) throw Error();
@@ -68,33 +74,28 @@ async function loadHome() {
   }
 }
 
-function showRoute() {
-  const entered = sessionStorage.getItem(sessionKey) === 'yes';
-  const home = entered && location.pathname === '/beranda';
-  if (!home && location.pathname === '/beranda') history.replaceState(null, '', '/');
-  login.hidden = home;
-  dashboard.hidden = !home;
-  if (!home) {
-    request?.abort();
-    return;
+async function logout() {
+  const button = byId('logout');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/keluar', { method: 'POST' });
+    if (!response.ok) throw Error();
+    location.replace('/');
+  } catch {
+    status.textContent = 'Sesi belum dapat diakhiri. Coba lagi.';
+    status.hidden = false;
+    button.disabled = false;
   }
-  setView('ringkasan');
+}
+
+byId('logout').addEventListener('click', logout);
+retry.addEventListener('click', loadHome);
+tabs.forEach((tab) => tab.addEventListener('click', () => setView(tab.dataset.view)));
+const home = location.pathname === '/beranda';
+login.hidden = home;
+dashboard.hidden = !home;
+byId('login-error').hidden = !new URLSearchParams(location.search).has('login');
+if (home) {
   byId('dashboard-title').focus();
   void loadHome();
 }
-
-byId('enter').addEventListener('click', () => {
-  sessionStorage.setItem(sessionKey, 'yes');
-  history.pushState(null, '', '/beranda');
-  showRoute();
-});
-byId('logout').addEventListener('click', () => {
-  sessionStorage.removeItem(sessionKey);
-  history.replaceState(null, '', '/');
-  showRoute();
-  byId('enter').focus();
-});
-retry.addEventListener('click', loadHome);
-tabs.forEach((tab) => tab.addEventListener('click', () => setView(tab.dataset.view)));
-window.addEventListener('popstate', showRoute);
-showRoute();

@@ -2,6 +2,9 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Integrasi login dan Beranda Vercel tahap 2
+Branch feat/vercel-tahap-2 menambahkan jembatan bertanda tangan untuk login Google akun yang sudah tertaut, Beranda yang mengikuti cakupan akun, dan logout. Sesi uji dipisahkan melalui audience dan cookie HttpOnly. Kode jembatan baru adalah VercelUji.gs dan perubahan bertahap dalam Akses.gs. Konfigurasi dan deployment harus memakai salinan data dan proyek Vercel tahap 2. [Pengaturan dan uji penerimaan](vercel-preview/README.md).
+
 ## Prototipe frontend Vercel
 Branch feat/vercel-tahap-1 menyiapkan proyek Vercel di folder vercel-preview. Tahap pertama mencakup login demonstrasi, Beranda, Ringkasan dan Daftar Program, dengan data sintetis dari GET /api/beranda. Kode GAS dan database operasional tetap pada versi yang sama. [Petunjuk Vercel](vercel-preview/README.md).
 
