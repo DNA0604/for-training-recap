@@ -1,5 +1,8 @@
 # Changelog
 
+## 11 Desember 2026 — Pemuatan pendaftaran akun
+- Gunakan satu pembacaan awal Riwayat_Akses dalam lock pendaftaran mandiri. Verifikasi akun dan jurnal setelah penyimpanan tetap membaca data terbaru.
+
 ## 11 Desember 2026 — Pengelolaan status akun panitia
 - Tambahkan Nonaktifkan Akun dan Hapus Akun pada kartu Edit Akun Panitia. Penghapusan hanya untuk akun nonaktif dan mempertahankan audit serta riwayat penugasan.
 

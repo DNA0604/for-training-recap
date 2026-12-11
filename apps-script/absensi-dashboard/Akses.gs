@@ -75,8 +75,8 @@ function tabelAkses_(book,name){
   const records=[];values.slice(1).forEach((row,i)=>{if(!row.some(v=>v!==''&&v!=null))return;records.push({baris:i+2,data:Object.fromEntries(header.map((k,c)=>[k,row[c]]))});});
   return {sheet,header,records};
 }
-function direktoriAkses_(book,panelPemulihan){
-  const pengguna=tabelAkses_(book,'Pengguna'),penugasan=tabelAkses_(book,'Penugasan_Jenjang'),history=tabelAkses_(book,'Riwayat_Akses'),ids=new Set(),emails=new Set(),subs=new Set();
+function direktoriAkses_(book,panelPemulihan,riwayat){
+  const pengguna=tabelAkses_(book,'Pengguna'),penugasan=tabelAkses_(book,'Penugasan_Jenjang'),history=riwayat||tabelAkses_(book,'Riwayat_Akses'),ids=new Set(),emails=new Set(),subs=new Set();
   if(pengguna.records.length>1000||penugasan.records.length>5000)throw Error('Direktori dibatasi 1.000 pengguna dan 5.000 penugasan.');
   pengguna.records.forEach(r=>{const d=r.data,id=teksAkses_(d.id_pengguna),email=emailAkses_(d.email_google),sub=teksAkses_(d.google_sub);if(!id||ids.has(id)||emails.has(email)||!teksAkses_(d.nama)||!['admin_pelatihan','petugas_kelas','pengajar'].includes(teksAkses_(d.peran))||!['aktif','nonaktif','dihapus'].includes(teksAkses_(d.status))||sub&&(subs.has(sub)||typeof d.google_sub!=='string'))throw Error('Pengguna memiliki ID/email/sub duplikat atau data tidak valid pada baris '+r.baris+'. google_sub wajib teks.');ids.add(id);emails.add(email);if(sub)subs.add(sub);});
   const pi=new Set(),pairs=new Set();penugasan.records.forEach(r=>{const d=r.data,id=teksAkses_(d.id_penugasan),pair=JSON.stringify([teksAkses_(d.id_pengguna),teksAkses_(d.id_jenjang)]);if(!id||pi.has(id)||pairs.has(pair)||!ids.has(teksAkses_(d.id_pengguna))||!teksAkses_(d.id_program)||!teksAkses_(d.id_jenjang)||!['aktif','nonaktif'].includes(teksAkses_(d.status)))throw Error('Penugasan tidak valid/duplikat pada baris '+r.baris+'.');pi.add(id);pairs.add(pair);});
@@ -416,8 +416,8 @@ function pulihkanPenulisanPemohon_(book,cfg,sub){
   const props=PropertiesService.getScriptProperties(),key=kunciPemulihanPemohon_(cfg,sub),pending=props.getProperty(key);
   if(pending)lengkapkanPenulisanPemohon_(book,props,key,JSON.parse(pending));
 }
-function transaksiPermohonanTertunda_(book){
-  return [...kelompokTransaksiAkses_(book)].some(([id,row])=>id.startsWith('AKS-PERMOHONAN|')&&row.status_transaksi!=='SELESAI');
+function transaksiPermohonanTertunda_(book,groups){
+  return [...(groups||kelompokTransaksiAkses_(book))].some(([id,row])=>id.startsWith('AKS-PERMOHONAN|')&&row.status_transaksi!=='SELESAI');
 }
 function simpanPerubahanPemohon_(book,cfg,user,action,input){
   const idRequest=teksAkses_(input.id_permintaan);
@@ -480,7 +480,7 @@ function simpanPerubahanPemohon_(book,cfg,user,action,input){
   return {sukses:true,permohonan:permohonanAmanPemohon_(after)};
 }
 /** Aktivasi akun baru dari bukti Google terverifikasi. Pemanggil memegang ScriptLock. */
-function daftarAksesMandiri_(book,cfg,user,input){
+function daftarAksesMandiri_(book,cfg,user,input,bacaanAwal){
   if(user.jenis!=='pendaftaran')throw Error('Pendaftaran mandiri hanya tersedia untuk akun baru.');
   const peran=teksAkses_(input.peran);
   if(!['admin_pelatihan','petugas_kelas','pengajar'].includes(peran))throw Error('Pilih Admin Pelatihan, Petugas Kelas, atau Pengajar.');
@@ -488,11 +488,12 @@ function daftarAksesMandiri_(book,cfg,user,input){
   if(!nama)throw Error('Nama akun Google tidak tersedia.');
   const request=hashAkses_(serialAkses_([user.sub,user.browser,user.exp]));
   const tx='AKS-DAFTAR_MANDIRI|'+request;
-  const groups=kelompokTransaksiAkses_(book);
+  const {groups,riwayat}=bacaanAwal;
   if(groups.get(tx)?.status_transaksi==='SELESAI')throw Error('Akun sudah aktif. Gunakan halaman masuk.');
+  // Pemulihan pemohon menulis Permohonan dan Riwayat_Permohonan saja.
   pulihkanPenulisanPemohon_(book,cfg,user.sub);
   const hasil=perubahanAkses_(book,'DAFTAR_MANDIRI',{email,sub:user.sub,peran},request,email,transaksi=>{
-    const dir=direktoriAkses_(book);
+    const dir=direktoriAkses_(book,false,riwayat);
     if(jenisIdentitasPemohon_(dir.pengguna.records,user)!=='pendaftaran')throw Error('Akun sudah terdaftar. Gunakan halaman masuk atau hubungi Admin.');
     if(dir.pengguna.records.length>=1000)throw Error('Batas 1.000 pengguna tercapai.');
     const now=new Date(),id='USR-'+Utilities.getUuid();
@@ -509,7 +510,7 @@ function daftarAksesMandiri_(book,cfg,user,input){
           oleh:email,waktu:now,catatan_pemohon:'',catatan_internal:''}});
     }
     return {sheet:'Pengguna',id,action:'daftar_akses_mandiri',before:null,rows};
-  });
+  },bacaanAwal);
   const dir=direktoriAkses_(book);
   if(!dir.pengguna.records.some(r=>r.data.id_pengguna===hasil.id&&r.data.peran===peran))throw Error('Peran akun belum terkonfirmasi.');
   return simpanSesiPanitia_({email,sub:user.sub},dir);
@@ -522,8 +523,11 @@ function panggilPemohon(d){
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
     const cfg=konfigurasiPemohon_(),user=bacaTokenPemohon_(d.token,d.browser_key,cfg),book=bukuAkses_();
-    if(transaksiPermohonanTertunda_(book))throw Error('Keputusan akses sedang dipulihkan. Coba kembali nanti.');
-    if(action==='daftarAksesMandiri')return daftarAksesMandiri_(book,cfg,user,input);
+    // Pemakaian ulang riwayat hanya sebelum penulisan selama ScriptLock ini dipegang.
+    const riwayat=action==='daftarAksesMandiri'?tabelAkses_(book,'Riwayat_Akses'):null;
+    const groups=kelompokTransaksiAkses_(book,riwayat);
+    if(transaksiPermohonanTertunda_(book,groups))throw Error('Keputusan akses sedang dipulihkan. Coba kembali nanti.');
+    if(riwayat)return daftarAksesMandiri_(book,cfg,user,input,{riwayat,groups});
     if(action!=='muatPermohonanSaya'&&user.jenis==='riwayat')throw Error('Akun sudah aktif. Gunakan halaman masuk.');
     if(action!=='muatPermohonanSaya')return simpanPerubahanPemohon_(book,cfg,user,action,input);
     pulihkanPenulisanPemohon_(book,cfg,user.sub);
@@ -1179,12 +1183,12 @@ $('toggleAppMode').addEventListener('click',()=>{const aktif=!(data.aplikasi&&da
 $('recover').addEventListener('click',()=>run('pulihkanTransaksiAksesPanitia'));$('resetUser').addEventListener('click',resetUser);$('userSearch').addEventListener('input',()=>{userPage=0;renderUsers();});$('prevUsers').addEventListener('click',()=>{userPage--;renderUsers();});$('nextUsers').addEventListener('click',()=>{userPage++;renderUsers();});$('reload').addEventListener('click',load);if(document.getElementById('accessWorkspace'))document.addEventListener('click',e=>{if(busy&&e.target.closest('[data-dash-page]')){e.preventDefault();message('Direktori akses sedang diproses. Tunggu hasil terkonfirmasi sebelum berpindah halaman.');}},true);$('close').addEventListener('click',()=>{if(!busy)google.script.host.close();});load();
 }());
 </script></body></html>`.replace('__STYLE__',gayaHalamanAkses_());}
-function perubahanAkses_(book,kind,payload,request,actor,builder){
+function perubahanAkses_(book,kind,payload,request,actor,builder,bacaanAwal){
   if(!/^[A-Za-z0-9_-]{16,100}$/.test(teksAkses_(request)))throw Error('ID permintaan akses tidak valid.');
-  const tx='AKS-'+kind+'|'+request,signature=hashAkses_(JSON.stringify(payload)),groups=kelompokTransaksiAkses_(book),old=groups.get(tx);
+  const tx='AKS-'+kind+'|'+request,signature=hashAkses_(JSON.stringify(payload)),groups=bacaanAwal?.groups||kelompokTransaksiAkses_(book),old=groups.get(tx);
   if(old){let plan;try{plan=JSON.parse(old.sesudah);}catch(e){throw Error('Rencana audit akses rusak.');}if(plan.signature!==signature||(plan.rows&&plan.actor!==actor))throw Error('ID permintaan dipakai untuk perubahan akses berbeda.');if(teksAkses_(old.status_transaksi).toUpperCase()==='SELESAI')return {sukses:true,id:plan.id,pesan:'Permintaan ini sudah tersimpan.'};return terapkanRencanaAkses_(book,plan,actor);}
   if(Array.from(groups.values()).some(r=>teksAkses_(r.status_transaksi).toUpperCase()!=='SELESAI'))throw Error('Ada perubahan akses belum selesai. Gunakan Periksa / Pulihkan Transaksi Akses.');
-  if(tabelAkses_(book,'Riwayat_Akses').records.length>9997)throw Error('Riwayat akses mendekati batas 10.000 baris. Siapkan pengarsipan terverifikasi sebelum perubahan baru.');
+  if((bacaanAwal?.riwayat||tabelAkses_(book,'Riwayat_Akses')).records.length>9997)throw Error('Riwayat akses mendekati batas 10.000 baris. Siapkan pengarsipan terverifikasi sebelum perubahan baru.');
   const plan=JSON.parse(JSON.stringify(Object.assign(builder(tx),{tx,signature,actor})));
   if(JSON.stringify(plan).length>40000)throw Error('Rencana akses terlalu panjang.');
   if(plan.rows)naikkanVersiDirektoriAkses_();

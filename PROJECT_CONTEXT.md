@@ -2,6 +2,9 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Pemuatan pendaftaran akun — 11 Desember 2026
+Daftar dan Masuk memakai ulang pembacaan Riwayat_Akses sebelum menulis pada satu ScriptLock. Pencatatan audit dan pemeriksaan ulang setelah penulisan tetap memakai data terbaru. Simulasi tambahan 500 akun dan 2.000 baris audit mengurangi pembacaan nilai dari 19 ke 15, pembacaan formula dari 17 ke 13, dan volume dari 355.262 ke 193.902 sel. Waktu pada GAS belum diukur. File pemasangan adalah Akses.gs dari branch perf/pendaftaran-akun.
+
 ## Pengelolaan status akun panitia — 11 Desember 2026
 Pada Daftar Akun → Edit, Admin yang berwenang dapat menonaktifkan akun aktif, lalu menghapus akun nonaktif. Penghapusan menyimpan status dihapus di spreadsheet akses dan menyembunyikan akun dari Daftar Akun. Identitas Google tetap tersimpan sebagai rujukan untuk audit dan pencegahan pendaftaran ulang. Riwayat penugasan tetap tersedia. Akun pemilik dan Admin Utama dilindungi. Hanya Admin Utama yang dapat menjalankan tindakan pada akun Admin lain. Ganti Akses.gs dari branch feat/kelola-status-akun.
 

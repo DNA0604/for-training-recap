@@ -144,6 +144,21 @@ test('Pendaftaran langsung mengaktifkan ketiga peran dan menerbitkan sesi tanpa 
   assert.equal(t.access.records('Riwayat_Akses').filter(r=>r.aksi==='daftar_akses_mandiri'&&r.status_transaksi==='SELESAI').length,3);
 });
 
+test('Pendaftaran memakai riwayat awal bersama lalu membaca hasil audit sebelum menerbitkan sesi',()=>{
+  const {c,login,call}=setup(),user=login();
+  const read=c.tabelAkses_,seen=[];
+  c.tabelAkses_=(book,name)=>{
+    const result=read(book,name);
+    if(name==='Riwayat_Akses'){
+      seen.push(plain(result.records.filter(r=>r.data.aksi==='daftar_akses_mandiri')
+        .map(r=>r.data.status_transaksi)));
+    }
+    return result;
+  };
+  assert.equal(call(user,'daftarAksesMandiri',{peran:'petugas_kelas'}).tujuan,'aplikasi');
+  assert.deepEqual(seen,[[],[],['PENDING'],['PENDING','SELESAI']]);
+});
+
 test('Pendaftaran langsung memulihkan transaksi dan menutup permohonan lama',()=>{
   const {t,login,call,submit}=setup(),user=login();
   submit(user);
