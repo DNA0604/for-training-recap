@@ -45,13 +45,16 @@ function setup() {
 
 test('Jembatan Vercel memerlukan konfigurasi salinan dan permintaan autentik', () => {
   const h = setup();
+  h.t.c.SpreadsheetApp.getActiveSpreadsheet = () => null;
   assert.equal(h.send('masuk').sukses, false);
   h.configure('SALINAN_LAIN');
   assert.equal(h.send('masuk').sukses, false);
   h.configure();
+  const reads = h.t.calls.length;
   assert.equal(h.send('masuk', {}, { signingKey: 'b'.repeat(64) }).sukses, false);
   assert.equal(h.send('masuk', {}, { waktu: Date.now() - 121000 }).sukses, false);
   assert.equal(h.send('simpanCatatanPerilakuIndex', {}).sukses, false);
+  assert.equal(h.t.calls.length, reads);
   assert.equal(h.send('beranda', {}).kode, 'SESI_DIPERLUKAN');
 });
 
@@ -68,13 +71,16 @@ test('Pemasangan jembatan menutup halaman GAS meski konfigurasi belum tersedia',
 
 test('Login Vercel memakai akun tertaut, membatasi data menurut peran, dan mengakhiri sesi', () => {
   const h = setup();
+  h.t.c.SpreadsheetApp.getActiveSpreadsheet = () => null;
   h.configure();
   const attempt = h.signIn('petugas@gmail.com', '998877665544332211001');
   assert.equal(h.send('callback', { ...attempt.data, browser_key: 'c'.repeat(64) }).sukses, false);
   const session = attempt.finish();
   assert.equal(session.sukses, true);
   assert.equal(attempt.finish().sukses, false);
+  const reads = h.t.calls.length;
   const data = h.send('beranda', { token: session.token });
+  assert.deepEqual(h.t.calls.slice(reads), [h.t.h.ss.getId(), h.t.bookId]);
   assert.equal(data.sukses, true);
   assert.ok(Number.isSafeInteger(data.durasi_gas_ms) && data.durasi_gas_ms >= 0);
   assert.deepEqual(data.program.map(p => p.id), ['PRG001']);

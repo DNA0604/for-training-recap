@@ -13,6 +13,7 @@ Pemeriksaan mengabaikan baris yang seluruh hasil selnya kosong, termasuk hasil k
 - Deployment uji dengan Code.gs dan VercelUji.gs menampilkan pesan singkat pada URL GAS dan menerima API bertanda tangan dari server Vercel.
 - Pengguna mengonfirmasi Beranda Vercel tetap meminta login saat dimuat ulang setelah keluar.
 - Tambahkan pengukuran waktu kerja GAS dan total panggilan dari Vercel ke GAS pada header respons Beranda.
+- Pakai ulang koneksi spreadsheet dalam satu permintaan Vercel. Periksa tanda tangan sebelum membuka spreadsheet.
 
 ## Prototipe frontend Vercel
 - Tambahkan halaman masuk demonstrasi, Beranda responsif, dan fungsi API berisi data simulasi pada folder vercel-preview.

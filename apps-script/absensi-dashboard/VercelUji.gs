@@ -4,14 +4,18 @@ function konfigurasiVercelUji_(){
   const raw=PropertiesService.getScriptProperties().getProperty('VERCEL_UJI_CONFIG');
   if(!raw)throw Error('Konfigurasi belum aktif.');
   const c=JSON.parse(raw);
-  if(c.id_database!==databasePelatihan_().getId()||!/^[a-f0-9]{64}$/i.test(c.secret||'')||
+  if(!/^[a-f0-9]{64}$/i.test(c.secret||'')||
      !/^[\w-]+\.apps\.googleusercontent\.com$/.test(c.client_id||'')||typeof c.client_secret!=='string'||!c.client_secret||
-     !/^https:\/\/[a-z0-9-]+\.vercel\.app\/api\/callback$/.test(c.callback||'')||!aplikasiPanitiaAktif_())
+     !/^https:\/\/[a-z0-9-]+\.vercel\.app\/api\/callback$/.test(c.callback||''))
     throw Error('Konfigurasi belum aktif.');
   return c;
 }
+function wajibDatabaseVercelUji_(c){
+  if(c.id_database!==databasePelatihan_().getId()||!aplikasiPanitiaAktif_())throw Error('Konfigurasi belum aktif.');
+}
 function oauthVercelUji_(){
   const c=konfigurasiVercelUji_();
+  wajibDatabaseVercelUji_(c);
   return {client_id:c.client_id,client_secret:c.client_secret,callback:c.callback};
 }
 function hasilVercelUji_(r){return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);}
@@ -20,10 +24,10 @@ function doPost(e){
   try{
     const input=e?.postData?.contents;
     if(typeof input!=='string'||input.length>8000)return hasilVercelUji_({sukses:false,kode:'DITOLAK'});
-    const c=konfigurasiVercelUji_(),envelope=JSON.parse(input);
-    const {payload,signature}=envelope;
+    const {payload,signature}=JSON.parse(input);
     if(typeof payload!=='string'||typeof signature!=='string'||!/^[a-f0-9]{64}$/.test(signature))
       return hasilVercelUji_({sukses:false,kode:'DITOLAK'});
+    const c=konfigurasiVercelUji_();
     const expected=Utilities.computeHmacSha256Signature(payload,c.secret,Utilities.Charset.UTF_8)
       .map(b=>(b&255).toString(16).padStart(2,'0')).join('');
     let different=0;
@@ -32,19 +36,22 @@ function doPost(e){
     const {aksi,waktu,data}=JSON.parse(payload);
     if(!Number.isFinite(waktu)||Math.abs(Date.now()-waktu)>120000||!['masuk','callback','beranda','keluar'].includes(aksi))
       return hasilVercelUji_({sukses:false,kode:'DITOLAK'});
-    jembatanVercelAktif_='vercel_uji';
-    try{
-      if(aksi==='masuk')return hasilVercelUji_(mulaiAlurGoogleAkses_('vercel_uji',oauthVercelUji_));
-      if(aksi==='callback'){
-        const {token,expires}=tukarLoginGoogleAkses_(data,'vercel_uji',oauthVercelUji_);
-        return hasilVercelUji_({sukses:true,token,expires});
-      }
-      const token=data?.token;
-      if(!/^[a-f0-9]{64}$/i.test(token||''))return hasilVercelUji_({sukses:false,kode:'SESI_DIPERLUKAN'});
-      if(aksi==='keluar')return hasilVercelUji_(keluarAplikasiPanitia(token));
-      const r=panggilAplikasiPanitia({token,nama:'muatBerandaIndex',args:[]});
-      return hasilVercelUji_({sukses:r.sukses,ringkasan:r.ringkasan,program:r.program,agenda:r.agenda,durasi_gas_ms:Date.now()-mulai});
-    }finally{jembatanVercelAktif_='';}
+    return denganHandleMemo_(()=>{
+      wajibDatabaseVercelUji_(c);
+      jembatanVercelAktif_='vercel_uji';
+      try{
+        if(aksi==='masuk')return hasilVercelUji_(mulaiAlurGoogleAkses_('vercel_uji',oauthVercelUji_));
+        if(aksi==='callback'){
+          const {token,expires}=tukarLoginGoogleAkses_(data,'vercel_uji',oauthVercelUji_);
+          return hasilVercelUji_({sukses:true,token,expires});
+        }
+        const token=data?.token;
+        if(!/^[a-f0-9]{64}$/i.test(token||''))return hasilVercelUji_({sukses:false,kode:'SESI_DIPERLUKAN'});
+        if(aksi==='keluar')return hasilVercelUji_(keluarAplikasiPanitia(token));
+        const r=panggilAplikasiPanitia({token,nama:'muatBerandaIndex',args:[]});
+        return hasilVercelUji_({sukses:r.sukses,ringkasan:r.ringkasan,program:r.program,agenda:r.agenda,durasi_gas_ms:Date.now()-mulai});
+      }finally{jembatanVercelAktif_='';}
+    });
   }catch(e){
     const message=String(e?.message||'');
     return hasilVercelUji_({sukses:false,kode:/^SESI_|^PERAN_BERUBAH/.test(message)?'SESI_DIPERLUKAN':'GAGAL'});
