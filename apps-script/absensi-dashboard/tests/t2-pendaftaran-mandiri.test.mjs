@@ -116,6 +116,59 @@ test('T2 menyajikan halaman mandiri dan callback tanpa bridge sesi panitia',()=>
   }
 });
 
+test('Pendaftaran langsung mengaktifkan ketiga peran dan menerbitkan sesi tanpa persetujuan',()=>{
+  const {c,t,app,login,call}=setup();
+  const owner=c.direktoriAkses_(c.bukuAkses_()).fondasi.utama.id_pengguna;
+  const assignments=t.access.records('Penugasan_Jenjang').length;
+  for(const [i,peran] of ['admin_pelatihan','petugas_kelas','pengajar'].entries()){
+    const email='daftar-'+i+'@test.invalid',sub='99887766554433221110'+i;
+    const user=login(email,sub);
+    assert.throws(()=>call({...user,key:'b'.repeat(64)},'daftarAksesMandiri',{peran}),/Sesi permohonan/);
+    assert.throws(()=>call(user,'daftarAksesMandiri',{peran:'admin_utama'}),/Pilih Admin Pelatihan/);
+    const active=call(user,'daftarAksesMandiri',{peran});
+    assert.equal(active.tujuan,'aplikasi');
+    assert.equal(active.peran,peran);
+    assert.equal(c.muatSesiAplikasiPanitia(active.token).peran,peran);
+    assert.equal(app(active,'muatBerandaIndex').sukses,true);
+    if(peran!=='admin_pelatihan'){
+      assert.deepEqual(active.jenjang,[]);
+      assert.throws(()=>app(active,'muatManajemenAksesPanitia'),/AKSES_DITOLAK/);
+    }
+    assert.throws(()=>call(user,'daftarAksesMandiri',{peran}),/Akun sudah aktif/);
+    assert.equal(t.access.records('Pengguna').filter(r=>r.email_google===email&&r.google_sub===sub).length,1);
+    assert.equal(login(email,sub).lanjut,'masuk');
+  }
+  assert.equal(t.access.records('Permohonan').length,0);
+  assert.equal(t.access.records('Penugasan_Jenjang').length,assignments);
+  assert.equal(c.direktoriAkses_(c.bukuAkses_()).fondasi.utama.id_pengguna,owner);
+  assert.equal(t.access.records('Riwayat_Akses').filter(r=>r.aksi==='daftar_akses_mandiri'&&r.status_transaksi==='SELESAI').length,3);
+});
+
+test('Pendaftaran langsung memulihkan transaksi dan menutup permohonan lama',()=>{
+  const {t,login,call,submit}=setup(),user=login();
+  submit(user);
+  t.access.fault(({name,op})=>{if(name==='Permohonan'&&op==='after')throw Error('gangguan penulisan');});
+  assert.throws(()=>call(user,'daftarAksesMandiri',{peran:'pengajar'}),/belum selesai/);
+  t.access.fault(()=>{});
+  assert.throws(()=>call(user,'daftarAksesMandiri',{peran:'admin_pelatihan'}),/perubahan akses berbeda/);
+  const active=call(user,'daftarAksesMandiri',{peran:'pengajar'});
+  assert.equal(active.peran,'pengajar');
+  assert.equal(t.access.records('Pengguna').filter(r=>r.email_google===user.email).length,1);
+  assert.equal(t.access.records('Permohonan')[0].status,'dibatalkan');
+  assert.equal(t.access.records('Riwayat_Permohonan').filter(r=>r.aksi==='diganti_pendaftaran_mandiri').length,1);
+});
+
+test('Akun nonaktif dan sesi pemohon lama tidak dapat memilih peran baru',()=>{
+  const {t,u,login,call}=setup();
+  const old=login();
+  call(old,'daftarAksesMandiri',{peran:'pengajar'});
+  assert.throws(()=>call(old,'daftarAksesMandiri',{peran:'admin_pelatihan'}),/Akun sudah aktif/);
+  t.access.patch('Pengguna',u.id,'id_pengguna',{status:'nonaktif'});
+  const inactive=login('petugas@gmail.com','998877665544332211001');
+  assert.equal(inactive.jenis,'reaktivasi');
+  assert.throws(()=>call(inactive,'daftarAksesMandiri',{peran:'admin_pelatihan'}),/akun baru/);
+});
+
 test('T3 meninjau, meminta perbaikan, lalu menyetujui identitas Google tanpa menambah penugasan',()=>{
   const {c,t,admin,staff,app,login,submit}=setup();
   const user=login();

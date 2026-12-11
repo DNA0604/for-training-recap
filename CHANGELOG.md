@@ -1,5 +1,9 @@
 # Changelog
 
+## 11 Desember 2026 — Pendaftaran akses langsung
+- Tambahkan pilihan Admin Pelatihan, Petugas Kelas, dan Pengajar untuk akun Google baru. Pendaftaran mengaktifkan akun dan membuka sesi tanpa persetujuan.
+- Catat aktivasi pada jurnal akses dan tutup permohonan pendaftaran sebelumnya untuk identitas yang sama.
+
 ## 6 Desember 2026 — Notifikasi Monitoring
 - Gunakan dialog Hitung JP dengan pilihan Batal dan Hitung JP. Tampilkan hasil perhitungan serta kegagalan audit ekspor CSV melalui toast di tengah layar.
 

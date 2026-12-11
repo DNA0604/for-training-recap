@@ -478,15 +478,51 @@ function simpanPerubahanPemohon_(book,cfg,user,action,input){
   lengkapkanPenulisanPemohon_(book,props,key,JSON.parse(raw));
   return {sukses:true,permohonan:permohonanAmanPemohon_(after)};
 }
+/** Aktivasi akun baru dari bukti Google terverifikasi. Pemanggil memegang ScriptLock. */
+function daftarAksesMandiri_(book,cfg,user,input){
+  if(user.jenis!=='pendaftaran')throw Error('Pendaftaran mandiri hanya tersedia untuk akun baru.');
+  const peran=teksAkses_(input.peran);
+  if(!['admin_pelatihan','petugas_kelas','pengajar'].includes(peran))throw Error('Pilih Admin Pelatihan, Petugas Kelas, atau Pengajar.');
+  const email=emailAkses_(user.email),nama=teksPemohon_(user.nama,100,'Nama');
+  if(!nama)throw Error('Nama akun Google tidak tersedia.');
+  const request=hashAkses_(serialAkses_([user.sub,user.browser,user.exp]));
+  const tx='AKS-DAFTAR_MANDIRI|'+request;
+  const groups=kelompokTransaksiAkses_(book);
+  if(groups.get(tx)?.status_transaksi==='SELESAI')throw Error('Akun sudah aktif. Gunakan halaman masuk.');
+  pulihkanPenulisanPemohon_(book,cfg,user.sub);
+  const hasil=perubahanAkses_(book,'DAFTAR_MANDIRI',{email,sub:user.sub,peran},request,email,transaksi=>{
+    const dir=direktoriAkses_(book);
+    if(jenisIdentitasPemohon_(dir.pengguna.records,user)!=='pendaftaran')throw Error('Akun sudah terdaftar. Gunakan halaman masuk atau hubungi Admin.');
+    if(dir.pengguna.records.length>=1000)throw Error('Batas 1.000 pengguna tercapai.');
+    const now=new Date(),id='USR-'+Utilities.getUuid();
+    const after={id_pengguna:id,nama,email_google:email,google_sub:user.sub,peran,status:'aktif',created_at:now,updated_at:now};
+    const rows=[{sheet:'Pengguna',id,before:null,after}];
+    const aktif=dataPermohonanPemohon_(book,user.sub).filter(r=>r.jenis==='pendaftaran'&&statusAktifPemohon_(r));
+    if(aktif.length>1)throw Error('Ada lebih dari satu permohonan aktif. Hubungi Admin.');
+    for(const before of aktif){
+      const id_event='RPH-'+hashAkses_(transaksi);
+      rows.push({sheet:'Permohonan',id:before.id_permohonan,before,
+        after:{...before,status:'dibatalkan',versi:before.versi+1,updated_at:now}},
+        {sheet:'Riwayat_Permohonan',id:id_event,before:null,after:{id_event,id_permohonan:before.id_permohonan,
+          aksi:'diganti_pendaftaran_mandiri',status_sebelum:before.status,status_sesudah:'dibatalkan',
+          oleh:email,waktu:now,catatan_pemohon:'',catatan_internal:''}});
+    }
+    return {sheet:'Pengguna',id,action:'daftar_akses_mandiri',before:null,rows};
+  });
+  const dir=direktoriAkses_(book);
+  if(!dir.pengguna.records.some(r=>r.data.id_pengguna===hasil.id&&r.data.peran===peran))throw Error('Peran akun belum terkonfirmasi.');
+  return simpanSesiPanitia_({email,sub:user.sub},dir);
+}
 function panggilPemohon(d){
   d=d||{};
   const action=teksAkses_(d.nama),input=d.data||{};
-  if(!['muatPermohonanSaya','kirimPermohonan','perbaikiPermohonan','batalkanPermohonan','ajukanReaktivasi'].includes(action)||
+  if(!['daftarAksesMandiri','muatPermohonanSaya','kirimPermohonan','perbaikiPermohonan','batalkanPermohonan','ajukanReaktivasi'].includes(action)||
      !input||typeof input!=='object'||Array.isArray(input)||JSON.stringify(input).length>2500)throw Error('Tindakan permohonan tidak tersedia.');
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
     const cfg=konfigurasiPemohon_(),user=bacaTokenPemohon_(d.token,d.browser_key,cfg),book=bukuAkses_();
     if(transaksiPermohonanTertunda_(book))throw Error('Keputusan akses sedang dipulihkan. Coba kembali nanti.');
+    if(action==='daftarAksesMandiri')return daftarAksesMandiri_(book,cfg,user,input);
     if(action!=='muatPermohonanSaya'&&user.jenis==='riwayat')throw Error('Akun sudah aktif. Gunakan halaman masuk.');
     if(action!=='muatPermohonanSaya')return simpanPerubahanPemohon_(book,cfg,user,action,input);
     pulihkanPenulisanPemohon_(book,cfg,user.sub);
@@ -512,12 +548,29 @@ function keluaranPermohonanAkses_(callback){
     .setTitle('Permohonan Akses Pelatihan').addMetaTag('viewport','width=device-width, initial-scale=1');
 }
 function halamanPermohonanAkses_(callback){
-  const config={callback:callback||null,base:callbackGoogleAkses_()};
+  const config={callback:callback||null,base:callbackGoogleAkses_(),storageKey:kunciBrowserSesiAkses_()};
   const html=String.raw`<!doctype html><html lang="id"><head><base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Permohonan Akses Pelatihan</title>__STYLE__</head><body>
 <main class="proof">
   <h1>Permohonan Akses Pelatihan</h1>
-  <p id="applicantStatus" class="notice" role="status" aria-live="polite">Masuk dengan Google untuk mengajukan atau memeriksa permohonan Anda.</p>
+  <p id="applicantStatus" class="notice" role="status" aria-live="polite">Gunakan akun Google terverifikasi untuk mendaftar atau memeriksa permohonan Anda.</p>
   <div class="actions"><button class="primary" type="button" id="applicantGoogle">Siapkan Login Google</button><a id="continueGoogle" class="button primary" hidden rel="noreferrer">Lanjutkan ke Google</a><button type="button" id="refreshApplicant" hidden>Muat ulang status</button><a id="backToLogin" class="button">Kembali ke halaman masuk</a></div>
+  <section id="registrationWork" class="card" hidden>
+    <h2>Pendaftaran akun baru</h2>
+    <p id="registrationAccount"></p>
+    <form id="registrationForm">
+      <div class="field"><label for="registrationRole">Peran</label>
+        <select id="registrationRole" required>
+          <option value="">Pilih peran</option>
+          <option value="admin_pelatihan">Admin Pelatihan</option>
+          <option value="petugas_kelas">Petugas Kelas</option>
+          <option value="pengajar">Pengajar</option>
+        </select>
+      </div>
+      <p class="muted">Akun langsung aktif setelah pendaftaran. Akses kelas dan sesi mengikuti penugasan.</p>
+      <button class="primary" type="submit">Daftar dan Masuk</button>
+    </form>
+    <a id="registrationHome" class="button primary" hidden>Buka Beranda</a>
+  </section>
   <section id="applicantWork" class="card" hidden>
     <h2>Permohonan saya</h2><p id="applicantAccount"></p><ul id="applicantList"></ul>
     <form id="applicantForm" hidden>
@@ -611,6 +664,23 @@ function halamanPermohonanAkses_(callback){
     send(name,{id:editing?.id,versi:editing?.versi,sebelumnya:previous,peran:el('requestedRole').value,
       cakupan:el('requestedScope').value,keterangan:el('applicationReason').value});
   });
+  el('registrationForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    if(busy||session?.jenis!=='pendaftaran')return;
+    toggle(true);
+    try{
+      const r=await api('daftarAksesMandiri',{peran:el('registrationRole').value});
+      if(r?.tujuan!=='aplikasi'||r.storage_key!==cfg.storageKey||!/^[a-f0-9]{64}$/i.test(r.token)||
+         !Number.isFinite(r.expires)||r.expires<=Date.now())throw Error('Sesi akun baru belum terkonfirmasi. Gunakan halaman masuk.');
+      el('registrationForm').hidden=true;
+      let saved=false;
+      try{sessionStorage.setItem(cfg.storageKey,r.token);saved=true;}catch(ignored){}
+      try{localStorage.setItem(cfg.storageKey,JSON.stringify({token:r.token,expires:r.expires}));saved=true;}catch(ignored){}
+      if(!saved){tell('Akun sudah aktif. Browser tidak dapat menyimpan sesi. Gunakan halaman masuk.');return;}
+      const home=el('registrationHome');home.href=cfg.base;home.hidden=false;home.focus();
+      tell('Akun Anda sudah aktif. Pilih Buka Beranda untuk melanjutkan.');
+    }catch(e){tell(e.message||'Pendaftaran belum terkonfirmasi.');}finally{toggle(false);}
+  });
   async function complete(){
     if(!cfg.callback)return;
     const cb=cfg.callback,keyName='AKSES-GOOGLE|'+cb.state;
@@ -626,6 +696,13 @@ function halamanPermohonanAkses_(callback){
       }
       if(!r.token_pemohon)throw Error('Sesi permohonan belum tersedia.');
       session={...r,key};
+      if(r.jenis==='pendaftaran'){
+        el('applicantGoogle').hidden=true;
+        el('registrationAccount').textContent=r.nama+' ('+r.email+')';
+        el('registrationWork').hidden=false;
+        tell('Pilih peran untuk mengaktifkan akun Anda.');
+        return;
+      }
       const state=await refresh();
       el('applicantGoogle').hidden=true;el('refreshApplicant').hidden=false;
       if(!state.aktif)tell('Anda dapat memeriksa dan mengelola permohonan Anda selama sesi ini.');
@@ -2179,7 +2256,8 @@ async function boot(){
  const login=document.getElementById('panitiaLogin');login.href=cfg.base+'?page=masuk';login.addEventListener('click',e=>{if(!preparedLogin||preparedLogin.expires<=Date.now()){e.preventDefault();if(preparedLogin){sessionStorage.removeItem('AKSES-GOOGLE|'+preparedLogin.state);prepareGoogleLogin();}}});
  if(cfg.pengajuanAkses){
    const apply=document.createElement('a');apply.href=cfg.base+'?page=ajukan-akses';apply.target='_top';
-   apply.id='panitiaApply';apply.textContent='Ajukan Akses Login';
+   apply.id='panitiaApply';apply.textContent='Daftar Akses Login';
+   document.querySelector('.login-help p').textContent='Daftar dengan akun Google terverifikasi. Hubungi Admin Pelatihan untuk menyesuaikan penugasan.';
    const separator=el('span','|');separator.setAttribute('aria-hidden','true');
    const prompt=el('span','Belum ada akses? ','login-apply-text');prompt.append(apply);
    document.querySelector('#panitiaAccountVerification .login-links').append(separator,prompt);

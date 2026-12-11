@@ -2,6 +2,9 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Pendaftaran akses langsung — 11 Desember 2026
+Branch feat/akses-pendaftaran-langsung menambahkan alur Daftar Akses Login → verifikasi Google → pilih peran → Daftar dan Masuk → Buka Beranda. Akun baru memilih Admin Pelatihan, Petugas Kelas, atau Pengajar tanpa persetujuan dan tanpa Uji Akun terpisah. Admin Utama tetap dialihkan melalui mekanisme yang ada. Akun nonaktif tetap memakai reaktivasi dengan persetujuan. Hak Petugas Kelas dan Pengajar mengikuti penugasan yang tercatat. Aktivasi disimpan dan diaudit di spreadsheet akses. Selama varian ini terpasang pada deployment, akun Google terverifikasi yang bisa membuka deployment dapat memilih Admin Pelatihan. Uji menggunakan salinan GAS yang terhubung ke data uji. File pemasangan adalah Akses.gs.
+
 ## Notifikasi Monitoring — 6 Desember 2026
 Hitung JP Sesi memakai dialog konfirmasi di dalam Monitoring dengan tombol Batal dan Hitung JP. Toast di tengah layar menampilkan hasil JP dan kegagalan audit ekspor CSV. Gunakan Index.html dari branch ui/toast-monitoring.
 
