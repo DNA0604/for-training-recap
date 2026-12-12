@@ -7,7 +7,7 @@ Branch feat/vercel-tahap-2 menambahkan jembatan bertanda tangan untuk login Goog
 
 Pengguna mengonfirmasi deployment Vercel tahap 2 dapat dibuka dan pemuatan ulang Beranda setelah keluar tetap meminta login. Perbandingan data antarperan pada deployment belum dilaporkan.
 
-Respons Beranda uji yang berhasil memuat header `Server-Timing` dengan durasi kerja GAS dan durasi panggilan dari Vercel ke GAS. Pengukuran membutuhkan VercelUji.gs dan deployment Vercel yang terbaru.
+Respons Beranda uji yang berhasil memuat header `Server-Timing` dengan durasi kerja GAS, durasi panggilan dari Vercel ke GAS, waktu pemeriksaan sesi, dan waktu menjalankan Beranda. Pengukuran membutuhkan Akses.gs, VercelUji.gs, dan deployment Vercel yang terbaru.
 
 Pengguna mengukur pemuatan Beranda 13.770 ms, dengan durasi panggilan 13.479 ms dan waktu kerja GAS 8.866 ms. Perubahan di VercelUji.gs memakai ulang koneksi spreadsheet selama satu permintaan. Dalam simulasi web app tanpa spreadsheet aktif, pembukaan spreadsheet utama turun dari 3 ke 1 untuk Beranda, dari 6 ke 1 untuk memulai login, dan dari 24 ke 1 untuk callback.
 

@@ -48,8 +48,12 @@ function doPost(e){
         const token=data?.token;
         if(!/^[a-f0-9]{64}$/i.test(token||''))return hasilVercelUji_({sukses:false,kode:'SESI_DIPERLUKAN'});
         if(aksi==='keluar')return hasilVercelUji_(keluarAplikasiPanitia(token));
-        const r=panggilAplikasiPanitia({token,nama:'muatBerandaIndex',args:[]});
-        return hasilVercelUji_({sukses:r.sukses,ringkasan:r.ringkasan,program:r.program,agenda:r.agenda,durasi_gas_ms:Date.now()-mulai});
+        let durasiGateway;
+        const r=panggilAplikasiPanitia({token,nama:'muatBerandaIndex',args:[]},waktu=>{
+          durasiGateway={auth:waktu.auth_ms,data:waktu.jalankan_ms};
+        });
+        return hasilVercelUji_({sukses:r.sukses,ringkasan:r.ringkasan,program:r.program,agenda:r.agenda,
+          durasi_gas_ms:Date.now()-mulai,durasi_gateway_ms:durasiGateway});
       }finally{jembatanVercelAktif_='';}
     });
   }catch(e){

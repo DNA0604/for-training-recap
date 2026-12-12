@@ -1782,8 +1782,18 @@ function periksaIzinFungsiPanitia_(name,args){
   throw Error('AKSES_DITOLAK: Tindakan ini hanya untuk Admin Pelatihan.');
 }
 /** Diagnostik waktu: satu baris log per panggilan gateway (nama RPC + milidetik + status). Tanpa token, argumen, atau data pengguna. Terlihat di Executions. */
-function catatWaktuPanggilan_(rpc,mulai,selesaiAuth,status,rincian){try{const tahap={};(tahapWaktu_||[]).forEach(([n,ms])=>{tahap[n]=(tahap[n]||0)+ms;});if(typeof console!=='undefined')console.log('WAKTU '+JSON.stringify({rpc,total_ms:Date.now()-mulai,auth_ms:selesaiAuth==null?null:selesaiAuth-mulai,jalankan_ms:selesaiAuth==null?null:Date.now()-selesaiAuth,tahap,status,rincian:rincian||undefined}));}catch(ignored){}}
-function panggilAplikasiPanitia(d){
+function catatWaktuPanggilan_(rpc,mulai,selesaiAuth,status,rincian){
+  let waktu;
+  try{
+    const selesai=Date.now(),tahap={};
+    (tahapWaktu_||[]).forEach(([nama,ms])=>{tahap[nama]=(tahap[nama]||0)+ms;});
+    waktu={rpc,total_ms:selesai-mulai,auth_ms:selesaiAuth==null?null:selesaiAuth-mulai,
+      jalankan_ms:selesaiAuth==null?null:selesai-selesaiAuth,tahap,status,rincian:rincian||undefined};
+    if(typeof console!=='undefined')console.log('WAKTU '+JSON.stringify(waktu));
+  }catch(ignored){}
+  return waktu;
+}
+function panggilAplikasiPanitia(d,laporkanWaktu){
   const mulai=Date.now();d=d||{};const name=teksAkses_(d.nama),functions=fungsiAplikasiPanitia_();
   if(!Object.prototype.hasOwnProperty.call(functions,name)||!Array.isArray(d.args)||d.args.length>8)throw Error('Fungsi aplikasi tidak tersedia.');
   if(konteksSesiPanitia_)throw Error('Permintaan aplikasi bertingkat tidak diizinkan.');
@@ -1792,7 +1802,12 @@ function panggilAplikasiPanitia(d){
     return denganHandleMemo_(()=>denganBacaanPermintaan_(pembacaanRinganAkses_(name),()=>{const context=bacaSesiPanitia_(d.token,false,true);selesaiAuth=Date.now();if(d.peran!==undefined&&d.peran!==context.peran)throw Error('PERAN_BERUBAH: Muat ulang halaman.');context.token=d.token;context.method=name;context.args=d.args;konteksSesiPanitia_=context;
     try{periksaIzinFungsiPanitia_(name,d.args);return functions[name].apply(null,d.args);}finally{konteksSesiPanitia_=null;}}));
   }catch(e){status='galat';logKesalahanOperasional_(name,e);throw e;}
-  finally{try{catatWaktuPanggilan_(name,mulai,selesaiAuth,status);}finally{tahapWaktu_=null;}}
+  finally{
+    try{
+      const waktu=catatWaktuPanggilan_(name,mulai,selesaiAuth,status);
+      if(waktu?.status==='ok'&&typeof laporkanWaktu==='function')laporkanWaktu(waktu);
+    }finally{tahapWaktu_=null;}
+  }
 }
 /** Fixed, read-only dashboard group. Never accept mutation names or arbitrary payloads. */
 function bacaanDashboardPanitia_(){return {

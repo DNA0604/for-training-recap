@@ -86,10 +86,15 @@ test('Login Vercel memakai akun tertaut, membatasi data menurut peran, dan menga
     return read(sheet, ...args);
   };
   const reads = h.t.calls.length;
+  c.console = undefined;
   const data = h.send('beranda', { token: session.token });
+  c.console = { log() {} };
   assert.deepEqual(h.t.calls.slice(reads), [h.t.h.ss.getId(), h.t.bookId]);
   assert.equal(data.sukses, true);
   assert.ok(Number.isSafeInteger(data.durasi_gas_ms) && data.durasi_gas_ms >= 0);
+  const {auth, data: execution} = data.durasi_gateway_ms;
+  for (const ms of [auth, execution]) assert.ok(Number.isSafeInteger(ms) && ms >= 0);
+  assert.ok(auth + execution <= data.durasi_gas_ms);
   assert.deepEqual(data.program.map(p => p.id), ['PRG001']);
   for (const key of ['ringkasan', 'program', 'agenda']) assert.deepEqual(data[key], native[key]);
   assert.ok(sheets.includes('Sesi'));
