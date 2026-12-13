@@ -20,6 +20,7 @@ Pemeriksaan mengabaikan baris yang seluruh hasil selnya kosong, termasuk hasil k
 - Tampilkan jalur cache atau direktori serta durasi tahapan otorisasi pada respons Beranda Vercel yang berhasil.
 - Catat hasil baca dan simpan cache direktori. Pemeriksaan langsung mengambil alih saat pembacaan cache gagal.
 - Uji deployment mengonfirmasi permintaan Beranda kedua memakai entri cache yang dibuat pada permintaan pertama.
+- Ukur permintaan awal GAS dan pengambilan JSON setelah pengalihan. Sertakan lokasi Vercel Function pada respons Beranda ketika tersedia.
 
 ## Prototipe frontend Vercel
 - Tambahkan halaman masuk demonstrasi, Beranda responsif, dan fungsi API berisi data simulasi pada folder vercel-preview.

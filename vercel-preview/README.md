@@ -44,10 +44,13 @@ Setel variabel untuk jenis deployment yang akan diuji, lalu deploy. Buka domain 
 Gunakan `Akses.gs`, `VercelUji.gs`, dan deployment Vercel terbaru dari branch ini. Saat login aktif, buka **Network** pada alat pengembang browser lalu muat ulang Beranda. Pilih permintaan `/api/beranda` dan lihat header respons **Server-Timing**. Durasi ditampilkan dalam milidetik.
 
 - `vercel_gas` mencakup panggilan dari Vercel sampai respons GAS selesai dibaca, termasuk pengalihan Google.
+- `vercel_region` menunjukkan lokasi Vercel Function jika informasi lokasi tersedia. `gas_post` mengukur waktu sampai header dari endpoint GAS diterima. `gas_result` mengukur pengambilan JSON dari Google setelah pengalihan.
 - `gas` mencakup waktu kerja di handler GAS, termasuk pemeriksaan koneksi dan pengesahan permintaan.
 - `gas_auth` mencakup penyiapan panggilan dan pemeriksaan sesi akun. `gas_data` mencakup pemeriksaan izin fungsi, pembacaan data, dan penyusunan Beranda.
 - Kolom **Time** di Network juga mencakup perjalanan antara browser dan Vercel.
 
 Ulangi dengan akun yang sama agar hasil dapat dibandingkan. Rincian GAS tersedia melalui respons Beranda yang berhasil, termasuk saat log Executions tidak tampil.
+
+Untuk menguji penempatan Vercel Function di Singapura, jalankan `npx vercel deploy --prod --regions sin1` dari folder `vercel-preview` yang sudah terhubung ke proyek uji. Bandingkan median lima pengukuran pada region lama dan Singapura dengan perangkat, akun, dan kondisi cache yang sama. Selisih `vercel_gas` dengan `gas` mengukur waktu panggilan di luar handler GAS.
 
 Untuk memeriksa cache, buka tab **Preview** pada permintaan `/api/beranda` dan cari `diagnostik_otorisasi`. Nilai `jalur` menunjukkan apakah permintaan memakai `cache` atau membaca `direktori`. Detail pada `cache` mencatat hasil baca, batas usia, serta hasil pengiriman ke penyimpanan jika dijalankan. Nilai `simpan: "dikirim"` berarti CacheService menerima penulisan. Keberadaan entri dicek saat permintaan berikutnya. Pengukuran ini tersedia setelah memasang versi terbaru `Akses.gs` dan `VercelUji.gs` pada deployment GAS salinan.

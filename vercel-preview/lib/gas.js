@@ -30,7 +30,7 @@ export function redirect(res, location) {
   return res.status(303).end();
 }
 
-export async function callGas(aksi, data = {}) {
+export async function callGas(aksi, data = {}, timing) {
   const { GAS_PREVIEW_URL: url, GAS_PREVIEW_SECRET: secret } = process.env;
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url || '') ||
       !/^[a-f0-9]{64}$/i.test(secret || '')) {
@@ -39,6 +39,7 @@ export async function callGas(aksi, data = {}) {
   const payload = JSON.stringify({ aksi, waktu: Date.now(), data });
   const signature = createHmac('sha256', secret).update(payload).digest('hex');
   const signal = AbortSignal.timeout(30000);
+  const start = performance.now();
   let response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -46,13 +47,18 @@ export async function callGas(aksi, data = {}) {
     redirect: 'manual',
     signal,
   });
+  if (timing) timing.post = Math.round(performance.now() - start);
+  let resultStart;
   if (response.status === 302 || response.status === 303) {
     const next = new URL(response.headers.get('Location'));
     if (next.origin !== 'https://script.googleusercontent.com') throw Error('Redirect GAS tidak sesuai.');
+    resultStart = performance.now();
     response = await fetch(next, { redirect: 'error', signal });
   }
   if (!response.ok || !response.headers.get('Content-Type')?.startsWith('application/json')) {
     throw Error('Layanan salinan GAS belum tersedia.');
   }
-  return response.json();
+  const result = await response.json();
+  if (timing && resultStart !== undefined) timing.result = Math.round(performance.now() - resultStart);
+  return result;
 }

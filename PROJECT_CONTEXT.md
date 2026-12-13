@@ -15,6 +15,8 @@ Pengukuran berikutnya mengonfirmasi jalur direktori dengan pembacaan direktori 1
 
 Pada uji deployment dengan dua permintaan berurutan, permintaan pertama membaca direktori dan mengirim entri cache. Permintaan kedua memakai entri tersebut pada usia 6.607 ms. Uji ini mengonfirmasi jalur cache aktif. Perbandingan durasi `gas_auth` untuk kedua permintaan belum dicatat.
 
+Pengukuran Beranda di Vercel memisahkan waktu hingga Google membalas permintaan awal dan waktu mengambil JSON setelah pengalihan. Lokasi proses Vercel disertakan saat tersedia. Eksperimen lokasi menggunakan `--regions sin1` pada deployment uji. Perbandingan durasi antarregion belum diukur.
+
 Pengguna mengukur pemuatan Beranda 13.770 ms, dengan durasi panggilan 13.479 ms dan waktu kerja GAS 8.866 ms. Perubahan di VercelUji.gs memakai ulang koneksi spreadsheet selama satu permintaan. Dalam simulasi web app tanpa spreadsheet aktif, pembukaan spreadsheet utama turun dari 3 ke 1 untuk Beranda, dari 6 ke 1 untuk memulai login, dan dari 24 ke 1 untuk callback.
 
 Setelah pemasangan, pengguna mengukur 11.130 ms dari browser, 10.305 ms untuk panggilan Vercel, dan 7.341 ms untuk kerja GAS. Perubahan berikutnya di Code.gs melewati pembacaan Kehadiran dan Catatan_Perilaku serta penyusunan navigasi GAS pada permintaan Beranda bertanda tangan dari Vercel. Ringkasan, daftar program, dan agenda diuji setara dengan jalur GAS untuk akun dengan cakupan yang sama. Pengukuran berikutnya mencatat 9.400 ms dari browser, 9.087 ms untuk panggilan Vercel, dan 5.623 ms untuk kerja GAS. Angka deployment berasal dari masing-masing satu pengukuran.
