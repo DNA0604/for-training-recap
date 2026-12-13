@@ -49,3 +49,5 @@ Gunakan `Akses.gs`, `VercelUji.gs`, dan deployment Vercel terbaru dari branch in
 - Kolom **Time** di Network juga mencakup perjalanan antara browser dan Vercel.
 
 Ulangi dengan akun yang sama agar hasil dapat dibandingkan. Rincian GAS tersedia melalui respons Beranda yang berhasil, termasuk saat log Executions tidak tampil.
+
+Untuk memeriksa cache, buka tab **Preview** pada permintaan `/api/beranda` dan cari `diagnostik_otorisasi`. Nilai `jalur` menunjukkan apakah permintaan memakai `cache` atau membaca `direktori`. Kolom lain hanya muncul bila tahap terkait dijalankan. Pengukuran ini tersedia setelah memasang versi terbaru `VercelUji.gs` dan memperbarui deployment salinan GAS.

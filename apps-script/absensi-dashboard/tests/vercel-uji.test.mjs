@@ -71,7 +71,11 @@ test('Pemasangan jembatan menutup halaman GAS meski konfigurasi belum tersedia',
 
 test('Login Vercel memakai akun tertaut, membatasi data menurut peran, dan mengakhiri sesi', () => {
   const h = setup();
-  h.t.c.SpreadsheetApp.getActiveSpreadsheet = () => null;
+  const c = h.t.c, sessionContext = c.Session;
+  h.asOwner();
+  c.matikanCacheOtorisasiPanitia();
+  c.Session = sessionContext;
+  c.SpreadsheetApp.getActiveSpreadsheet = () => null;
   h.configure();
   const attempt = h.signIn('petugas@gmail.com', '998877665544332211001');
   assert.equal(h.send('callback', { ...attempt.data, browser_key: 'c'.repeat(64) }).sukses, false);
@@ -79,7 +83,7 @@ test('Login Vercel memakai akun tertaut, membatasi data menurut peran, dan menga
   assert.equal(session.sukses, true);
   assert.equal(attempt.finish().sukses, false);
   const native = h.call(h.staff, 'muatBerandaIndex');
-  const c = h.t.c, read = c.nilaiSheetPermintaan_;
+  const read = c.nilaiSheetPermintaan_;
   const sheets = [];
   c.nilaiSheetPermintaan_ = (sheet, ...args) => {
     sheets.push(sheet.getName());
@@ -95,12 +99,24 @@ test('Login Vercel memakai akun tertaut, membatasi data menurut peran, dan menga
   const {auth, data: execution} = data.durasi_gateway_ms;
   for (const ms of [auth, execution]) assert.ok(Number.isSafeInteger(ms) && ms >= 0);
   assert.ok(auth + execution <= data.durasi_gas_ms);
+  assert.equal(data.diagnostik_otorisasi.jalur, 'direktori');
+  assert.ok(Number.isSafeInteger(data.diagnostik_otorisasi.direktori_ms));
   assert.deepEqual(data.program.map(p => p.id), ['PRG001']);
   for (const key of ['ringkasan', 'program', 'agenda']) assert.deepEqual(data[key], native[key]);
   assert.ok(sheets.includes('Sesi'));
   assert.ok(!sheets.includes('Kehadiran'));
   assert.ok(!sheets.includes('Catatan_Perilaku'));
   assert.ok(!JSON.stringify(data).includes('SECRET-'));
+  h.asOwner();
+  c.aktifkanCacheOtorisasiPanitia();
+  c.Session = sessionContext;
+  const cold = h.send('beranda', { token: session.token });
+  const warm = h.send('beranda', { token: session.token });
+  assert.equal(cold.diagnostik_otorisasi.jalur, 'direktori');
+  assert.equal(warm.diagnostik_otorisasi.jalur, 'cache');
+  assert.ok(Number.isSafeInteger(warm.diagnostik_otorisasi.cache_ms));
+  assert.equal(warm.diagnostik_otorisasi.direktori_ms, undefined);
+  assert.deepEqual(warm.ringkasan, data.ringkasan);
   assert.throws(() => h.call({ token: session.token }, 'muatBerandaIndex'), /SESI_DIPERLUKAN/);
   assert.equal(h.send('beranda', { token: h.staff.token }).sukses, false);
   assert.equal(h.send('keluar', { token: session.token }).sukses, true);

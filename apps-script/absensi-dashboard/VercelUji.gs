@@ -48,11 +48,23 @@ function doPost(e){
         const token=data?.token;
         if(!/^[a-f0-9]{64}$/i.test(token||''))return hasilVercelUji_({sukses:false,kode:'SESI_DIPERLUKAN'});
         if(aksi==='keluar')return hasilVercelUji_(keluarAplikasiPanitia(token));
-        let durasiGateway;
+        let durasiGateway,diagnostikOtorisasi;
         const r=panggilAplikasiPanitia({token,nama:'muatBerandaIndex',args:[]},waktu=>{
           durasiGateway={auth:waktu.auth_ms,data:waktu.jalankan_ms};
+          const tahap=waktu.tahap;
+          diagnostikOtorisasi={
+            jalur:Object.prototype.hasOwnProperty.call(tahap,'auth_penuh')?'direktori':'cache',
+            properti_ms:tahap.cepat_properti,
+            cache_ms:tahap.cepat_cache,
+            jenjang_ms:tahap.cepat_jenjang,
+            sesi_pengajar_ms:tahap.cepat_sesi_pengajar,
+            tunggu_lock_ms:tahap.tunggu_lock,
+            buka_buku_ms:tahap.buka_buku,
+            cek_pemilik_ms:tahap.cek_pemilik,
+            direktori_ms:tahap.direktori
+          };
         });
-        return hasilVercelUji_({sukses:r.sukses,ringkasan:r.ringkasan,program:r.program,agenda:r.agenda,
+        return hasilVercelUji_({sukses:r.sukses,diagnostik_otorisasi:diagnostikOtorisasi,ringkasan:r.ringkasan,program:r.program,agenda:r.agenda,
           durasi_gas_ms:Date.now()-mulai,durasi_gateway_ms:durasiGateway});
       }finally{jembatanVercelAktif_='';}
     });
