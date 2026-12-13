@@ -11,6 +11,8 @@ Respons Beranda uji yang berhasil memuat header `Server-Timing` dengan durasi ke
 
 Pengguna mengukur `gas_auth` 3.172 ms setelah menyalakan cache direktori dan 4.074 ms pada pemuatan langsung berikutnya. Respons Beranda kini menampilkan jalur aktual dan durasi tahapan otorisasi di `diagnostik_otorisasi`; pasang VercelUji.gs di deployment GAS salinan agar dapat diperiksa di Chrome.
 
+Pengukuran berikutnya mengonfirmasi jalur direktori dengan pembacaan direktori 1.296 ms dan lookup cache 34 ms. Akses.gs dan VercelUji.gs sekarang meneruskan hasil baca dan percobaan simpan konteks cache untuk menguji penyebab jatuh ke jalur direktori.
+
 Pengguna mengukur pemuatan Beranda 13.770 ms, dengan durasi panggilan 13.479 ms dan waktu kerja GAS 8.866 ms. Perubahan di VercelUji.gs memakai ulang koneksi spreadsheet selama satu permintaan. Dalam simulasi web app tanpa spreadsheet aktif, pembukaan spreadsheet utama turun dari 3 ke 1 untuk Beranda, dari 6 ke 1 untuk memulai login, dan dari 24 ke 1 untuk callback.
 
 Setelah pemasangan, pengguna mengukur 11.130 ms dari browser, 10.305 ms untuk panggilan Vercel, dan 7.341 ms untuk kerja GAS. Perubahan berikutnya di Code.gs melewati pembacaan Kehadiran dan Catatan_Perilaku serta penyusunan navigasi GAS pada permintaan Beranda bertanda tangan dari Vercel. Ringkasan, daftar program, dan agenda diuji setara dengan jalur GAS untuk akun dengan cakupan yang sama. Pengukuran berikutnya mencatat 9.400 ms dari browser, 9.087 ms untuk panggilan Vercel, dan 5.623 ms untuk kerja GAS. Angka deployment berasal dari masing-masing satu pengukuran.

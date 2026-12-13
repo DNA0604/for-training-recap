@@ -18,6 +18,7 @@ Pemeriksaan mengabaikan baris yang seluruh hasil selnya kosong, termasuk hasil k
 - Pengukuran di browser melaporkan 13,77 detik sebelum dua perubahan Beranda, 11,13 detik setelah pemakaian ulang koneksi, dan 9,40 detik setelah pembacaan diperingkas.
 - Tampilkan durasi pemeriksaan sesi dan eksekusi Beranda di header respons Vercel untuk pengukuran dari browser.
 - Tampilkan jalur cache atau direktori serta durasi tahapan otorisasi pada respons Beranda Vercel yang berhasil.
+- Catat hasil baca dan simpan cache direktori. Pemeriksaan langsung mengambil alih saat pembacaan cache gagal.
 
 ## Prototipe frontend Vercel
 - Tambahkan halaman masuk demonstrasi, Beranda responsif, dan fungsi API berisi data simulasi pada folder vercel-preview.

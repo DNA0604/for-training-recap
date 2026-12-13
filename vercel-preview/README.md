@@ -50,4 +50,4 @@ Gunakan `Akses.gs`, `VercelUji.gs`, dan deployment Vercel terbaru dari branch in
 
 Ulangi dengan akun yang sama agar hasil dapat dibandingkan. Rincian GAS tersedia melalui respons Beranda yang berhasil, termasuk saat log Executions tidak tampil.
 
-Untuk memeriksa cache, buka tab **Preview** pada permintaan `/api/beranda` dan cari `diagnostik_otorisasi`. Nilai `jalur` menunjukkan apakah permintaan memakai `cache` atau membaca `direktori`. Kolom lain hanya muncul bila tahap terkait dijalankan. Pengukuran ini tersedia setelah memasang versi terbaru `VercelUji.gs` dan memperbarui deployment salinan GAS.
+Untuk memeriksa cache, buka tab **Preview** pada permintaan `/api/beranda` dan cari `diagnostik_otorisasi`. Nilai `jalur` menunjukkan apakah permintaan memakai `cache` atau membaca `direktori`. Detail pada `cache` mencatat hasil baca, batas usia, serta hasil pengiriman ke penyimpanan jika dijalankan. Nilai `simpan: "dikirim"` berarti CacheService menerima penulisan. Keberadaan entri dicek saat permintaan berikutnya. Pengukuran ini tersedia setelah memasang versi terbaru `Akses.gs` dan `VercelUji.gs` pada deployment GAS salinan.

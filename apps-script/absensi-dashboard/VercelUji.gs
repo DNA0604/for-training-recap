@@ -54,6 +54,7 @@ function doPost(e){
           const tahap=waktu.tahap;
           diagnostikOtorisasi={
             jalur:Object.prototype.hasOwnProperty.call(tahap,'auth_penuh')?'direktori':'cache',
+            cache:waktu.cache_konteks,
             properti_ms:tahap.cepat_properti,
             cache_ms:tahap.cepat_cache,
             jenjang_ms:tahap.cepat_jenjang,

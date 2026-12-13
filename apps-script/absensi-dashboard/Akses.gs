@@ -1625,10 +1625,13 @@ function kunciKonteksAkses_(idBuku,versi,uid){return 'KONTEKS-AKSES|'+idBuku+'|'
  * Tahap 7B: bila tundaJenjangAdmin, untuk Admin daftar Jenjang (dua pembacaan sheet) baru dibaca saat properti `jenjang` benar-benar diakses.
  * Pemeriksaan server memakai `jenjang` hanya untuk peran terbatas (Petugas Kelas/Pengajar), sehingga Admin tidak pernah mengaksesnya. Respons boot ke klien tetap penuh.
  */
-function bacaSesiPanitiaCepat_(token,tundaJenjangAdmin){
+function bacaSesiPanitiaCepat_(token,tundaJenjangAdmin,diagnostik){
   // Tahap 6A: setiap bagian diberi penanda waktu (cepat_properti, cepat_cache, cepat_jenjang, cepat_sesi_pengajar) untuk log WAKTU.
   const awal=ukurTahap_('cepat_properti',()=>{
-    if(!cacheKonteksAktif_())return null;
+    if(!cacheKonteksAktif_()){
+      if(diagnostik)diagnostik.baca='nonaktif';
+      return null;
+    }
     if(!aplikasiPanitiaAktif_()||!/^[a-f0-9]{64}$/i.test(teksAkses_(token)))return null;
     const raw=PropertiesService.getScriptProperties().getProperty(kunciSesiTersimpan_(token)),now=Date.now();if(!raw)return null;
     let saved;try{saved=JSON.parse(raw);}catch(e){return null;}
@@ -1639,11 +1642,35 @@ function bacaSesiPanitiaCepat_(token,tundaJenjangAdmin){
   });
   if(!awal)return null;
   const {saved,cfg,now}=awal;
-  const rawKonteks=ukurTahap_('cepat_cache',()=>cacheLoginAkses_().get(kunciKonteksAkses_(cfg.id,awal.versi,saved.uid)));if(!rawKonteks)return null;
-  let e;try{e=JSON.parse(rawKonteks);}catch(x){return null;}
-  if(!e||e.skema!==2||!Array.isArray(e.peranEfektif)||!e.peranEfektif.includes(e.peran)||e.uid!==saved.uid||!Number.isFinite(e.dibuat)||now-e.dibuat>awal.ttl*1000||e.dibuat>now+5000||e.status!=='aktif'||e.sub!==saved.sub||e.versi!==saved.versi||!Array.isArray(e.penugasan))return null;
-  const peran=saved.peran_aktif===undefined?e.peran:saved.peran_aktif;
-  if(!e.peranEfektif.includes(peran))return null;
+  if(diagnostik)diagnostik.ttl_detik=awal.ttl;
+  let rawKonteks;
+  try{
+    rawKonteks=ukurTahap_('cepat_cache',()=>cacheLoginAkses_().get(kunciKonteksAkses_(cfg.id,awal.versi,saved.uid)));
+  }catch(e){
+    if(diagnostik)diagnostik.baca='gagal';
+    return null;
+  }
+  if(!rawKonteks){
+    if(diagnostik)diagnostik.baca='kosong';
+    return null;
+  }
+  let e;
+  try{e=JSON.parse(rawKonteks);}
+  catch(x){
+    if(diagnostik)diagnostik.baca='tidak_valid';
+    return null;
+  }
+  if(!e||e.skema!==2||!Array.isArray(e.peranEfektif)||!e.peranEfektif.includes(e.peran)||e.uid!==saved.uid||!Number.isFinite(e.dibuat)||e.dibuat>now+5000||e.status!=='aktif'||e.sub!==saved.sub||e.versi!==saved.versi||!Array.isArray(e.penugasan)){
+    if(diagnostik)diagnostik.baca='tidak_cocok';
+    return null;
+  }
+  const umur=now-e.dibuat,peran=saved.peran_aktif===undefined?e.peran:saved.peran_aktif;
+  if(diagnostik)diagnostik.umur_ms=umur;
+  if(umur>awal.ttl*1000||!e.peranEfektif.includes(peran)){
+    if(diagnostik)diagnostik.baca=umur>awal.ttl*1000?'kedaluwarsa':'tidak_cocok';
+    return null;
+  }
+  if(diagnostik)diagnostik.baca='terpakai';
   const tunda=Boolean(tundaJenjangAdmin)&&peran==='admin_pelatihan';
   const {sesi,hitungJenjang}=cakupanAkses_(peran,e.uid,e.penugasan,true,e.sejakDaftarUlang);
   const konteks={id:e.uid,nama:e.nama,email:e.email,peran,peran_aktif:peran,peran_tersedia:e.peranEfektif,jenjang:null,sesi,expires:saved.expires};
@@ -1656,8 +1683,18 @@ function matikanCacheOtorisasiPanitia(){pemilikAkses_();PropertiesService.getScr
 /** Sakelar jalur cepat presensi QR (Tahap 3). Hanya pemilik; default mati. Lihat docs/INTEGRITAS_TAHAP3.md. */
 function aktifkanValidasiCepatPresensiQR(){pemilikAkses_();PropertiesService.getScriptProperties().setProperty(kunciSakelarIntegritasQR_(),'aktif');hapusIntegritasLolos_();if(typeof console!=='undefined')console.log('Validasi cepat presensi QR AKTIF. Presensi QR, buat token QR, dan presensi manual melewati validasi seluruh data dalam '+TTL_INTEGRITAS_QR_DETIK_+' detik setelah validasi penuh yang lolos.');return {sukses:true,aktif:true,ttl_detik:TTL_INTEGRITAS_QR_DETIK_};}
 function matikanValidasiCepatPresensiQR(){pemilikAkses_();PropertiesService.getScriptProperties().deleteProperty(kunciSakelarIntegritasQR_());hapusIntegritasLolos_();if(typeof console!=='undefined')console.log('Validasi cepat presensi QR MATI. Semua jalur memvalidasi seluruh data setiap kali.');return {sukses:true,aktif:false};}
-function bacaSesiPanitia_(token,diDalamLock,tundaJenjangAdmin){if(diDalamLock)return bacaSesiPanitiaTerkunci_(token,false);const cepat=ukurTahap_('jalur_cepat',()=>bacaSesiPanitiaCepat_(token,tundaJenjangAdmin));if(cepat)return cepat;const run=()=>{const lock=LockService.getScriptLock();ukurTahap_('tunggu_lock',()=>lock.waitLock(10000));try{return bacaSesiPanitiaTerkunci_(token,true);}finally{lock.releaseLock();}};return ukurTahap_('auth_penuh',()=>bacaanPermintaanAkses_?run():denganBacaanPermintaan_(true,run));}
-function bacaSesiPanitiaTerkunci_(token,perbarui,pilihPeran,peranAsal){
+function bacaSesiPanitia_(token,diDalamLock,tundaJenjangAdmin,diagnostik){
+  if(diDalamLock)return bacaSesiPanitiaTerkunci_(token,false);
+  const cepat=ukurTahap_('jalur_cepat',()=>bacaSesiPanitiaCepat_(token,tundaJenjangAdmin,diagnostik));
+  if(cepat)return cepat;
+  const run=()=>{
+    const lock=LockService.getScriptLock();ukurTahap_('tunggu_lock',()=>lock.waitLock(10000));
+    try{return bacaSesiPanitiaTerkunci_(token,true,undefined,undefined,diagnostik);}
+    finally{lock.releaseLock();}
+  };
+  return ukurTahap_('auth_penuh',()=>bacaanPermintaanAkses_?run():denganBacaanPermintaan_(true,run));
+}
+function bacaSesiPanitiaTerkunci_(token,perbarui,pilihPeran,peranAsal,diagnostik){
   if(!aplikasiPanitiaAktif_())throw Error('SESI_BERAKHIR: Login aplikasi tidak aktif.');
   if(!/^[a-f0-9]{64}$/i.test(teksAkses_(token)))throw Error('SESI_BERAKHIR: Silakan masuk kembali.');
   const key='SESI-PANITIA|'+hashAkses_(token),cache=cacheLoginAkses_(),props=PropertiesService.getScriptProperties(),persistentKey=kunciSesiTersimpan_(token),persistent=props.getProperty(persistentKey),raw=persistent||cache.get(key),now=Date.now();
@@ -1694,7 +1731,15 @@ function bacaSesiPanitiaTerkunci_(token,perbarui,pilihPeran,peranAsal){
     if(props.getProperty(persistentKey)!==value)throw Error('Perpindahan peran belum terkonfirmasi. Muat ulang halaman.');
   }
   if(!persistent&&peran===aktif){const value=JSON.stringify(saved);props.setProperty(persistentKey,value);if(props.getProperty(persistentKey)!==value)throw Error('Penyimpanan sesi belum terkonfirmasi.');}
-  if(cacheKonteksAktif_()){try{const cfg=konfigurasiAkses_();cache.put(kunciKonteksAkses_(cfg.id,versiAwal,u.id_pengguna),JSON.stringify({skema:2,peranEfektif,uid:u.id_pengguna,dibuat:mulaiBaca,nama:u.nama,email:u.email_google,peran:u.peran,status:u.status,sub:u.google_sub,versi:hashAkses_(serialAkses_(u)),sejakDaftarUlang,penugasan:penugasan.map(r=>({id_program:r.id_program,id_jenjang:r.id_jenjang}))}),ttlKonteksAkses_());}catch(ignored){}}
+  if(cacheKonteksAktif_()){
+    try{
+      const cfg=konfigurasiAkses_();
+      cache.put(kunciKonteksAkses_(cfg.id,versiAwal,u.id_pengguna),JSON.stringify({skema:2,peranEfektif,uid:u.id_pengguna,dibuat:mulaiBaca,nama:u.nama,email:u.email_google,peran:u.peran,status:u.status,sub:u.google_sub,versi:hashAkses_(serialAkses_(u)),sejakDaftarUlang,penugasan:penugasan.map(r=>({id_program:r.id_program,id_jenjang:r.id_jenjang}))}),ttlKonteksAkses_());
+      if(diagnostik)diagnostik.simpan='dikirim';
+    }catch(ignored){
+      if(diagnostik)diagnostik.simpan='gagal';
+    }
+  }
   return {id:u.id_pengguna,nama:u.nama,email:u.email_google,peran,peran_aktif:peran,peran_tersedia:peranEfektif,jenjang,sesi,expires:saved.expires};
 }
 function gantiPeranAktif(peran){
@@ -1797,15 +1842,16 @@ function panggilAplikasiPanitia(d,laporkanWaktu){
   const mulai=Date.now();d=d||{};const name=teksAkses_(d.nama),functions=fungsiAplikasiPanitia_();
   if(!Object.prototype.hasOwnProperty.call(functions,name)||!Array.isArray(d.args)||d.args.length>8)throw Error('Fungsi aplikasi tidak tersedia.');
   if(konteksSesiPanitia_)throw Error('Permintaan aplikasi bertingkat tidak diizinkan.');
+  const diagnostikCache=typeof laporkanWaktu==='function'?{}:undefined;
   let selesaiAuth=null,status='ok';tahapWaktu_=[];
   try{
-    return denganHandleMemo_(()=>denganBacaanPermintaan_(pembacaanRinganAkses_(name),()=>{const context=bacaSesiPanitia_(d.token,false,true);selesaiAuth=Date.now();if(d.peran!==undefined&&d.peran!==context.peran)throw Error('PERAN_BERUBAH: Muat ulang halaman.');context.token=d.token;context.method=name;context.args=d.args;konteksSesiPanitia_=context;
+    return denganHandleMemo_(()=>denganBacaanPermintaan_(pembacaanRinganAkses_(name),()=>{const context=bacaSesiPanitia_(d.token,false,true,diagnostikCache);selesaiAuth=Date.now();if(d.peran!==undefined&&d.peran!==context.peran)throw Error('PERAN_BERUBAH: Muat ulang halaman.');context.token=d.token;context.method=name;context.args=d.args;konteksSesiPanitia_=context;
     try{periksaIzinFungsiPanitia_(name,d.args);return functions[name].apply(null,d.args);}finally{konteksSesiPanitia_=null;}}));
   }catch(e){status='galat';logKesalahanOperasional_(name,e);throw e;}
   finally{
     try{
       const waktu=catatWaktuPanggilan_(name,mulai,selesaiAuth,status);
-      if(waktu?.status==='ok'&&typeof laporkanWaktu==='function')laporkanWaktu(waktu);
+      if(waktu?.status==='ok'&&diagnostikCache)laporkanWaktu({...waktu,cache_konteks:diagnostikCache});
     }finally{tahapWaktu_=null;}
   }
 }

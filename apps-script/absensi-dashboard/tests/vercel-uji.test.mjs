@@ -100,6 +100,7 @@ test('Login Vercel memakai akun tertaut, membatasi data menurut peran, dan menga
   for (const ms of [auth, execution]) assert.ok(Number.isSafeInteger(ms) && ms >= 0);
   assert.ok(auth + execution <= data.durasi_gas_ms);
   assert.equal(data.diagnostik_otorisasi.jalur, 'direktori');
+  assert.equal(data.diagnostik_otorisasi.cache.baca, 'nonaktif');
   assert.ok(Number.isSafeInteger(data.diagnostik_otorisasi.direktori_ms));
   assert.deepEqual(data.program.map(p => p.id), ['PRG001']);
   for (const key of ['ringkasan', 'program', 'agenda']) assert.deepEqual(data[key], native[key]);
@@ -113,10 +114,32 @@ test('Login Vercel memakai akun tertaut, membatasi data menurut peran, dan menga
   const cold = h.send('beranda', { token: session.token });
   const warm = h.send('beranda', { token: session.token });
   assert.equal(cold.diagnostik_otorisasi.jalur, 'direktori');
+  assert.deepEqual(cold.diagnostik_otorisasi.cache, {ttl_detik:30,baca:'kosong',simpan:'dikirim'});
   assert.equal(warm.diagnostik_otorisasi.jalur, 'cache');
+  assert.equal(warm.diagnostik_otorisasi.cache.baca, 'terpakai');
   assert.ok(Number.isSafeInteger(warm.diagnostik_otorisasi.cache_ms));
   assert.equal(warm.diagnostik_otorisasi.direktori_ms, undefined);
   assert.deepEqual(warm.ringkasan, data.ringkasan);
+  const originalDate=c.Date;
+  c.Date=new Proxy(originalDate,{get(target,key){return key==='now'?()=>target.now()+31000:Reflect.get(target,key);}});
+  const expired=h.send('beranda', { token: session.token });
+  c.Date=originalDate;
+  assert.equal(expired.diagnostik_otorisasi.cache.baca, 'kedaluwarsa');
+  assert.ok(expired.diagnostik_otorisasi.cache.umur_ms>30000);
+  const originalCache=c.CacheService.getScriptCache;
+  c.CacheService.getScriptCache=()=>{
+    const cache=originalCache();
+    return {...cache,
+      get(key){if(key.startsWith('KONTEKS-AKSES|'))throw Error('Cache unavailable');return cache.get(key);},
+      put(key,...args){if(key.startsWith('KONTEKS-AKSES|'))throw Error('Cache unavailable');return cache.put(key,...args);}
+    };
+  };
+  const unavailable=h.send('beranda', { token: session.token });
+  c.CacheService.getScriptCache=originalCache;
+  assert.equal(unavailable.sukses, true);
+  assert.equal(unavailable.diagnostik_otorisasi.jalur, 'direktori');
+  assert.deepEqual(unavailable.diagnostik_otorisasi.cache, {ttl_detik:30,baca:'gagal',simpan:'gagal'});
+  assert.deepEqual(unavailable.ringkasan, data.ringkasan);
   assert.throws(() => h.call({ token: session.token }, 'muatBerandaIndex'), /SESI_DIPERLUKAN/);
   assert.equal(h.send('beranda', { token: h.staff.token }).sukses, false);
   assert.equal(h.send('keluar', { token: session.token }).sukses, true);
