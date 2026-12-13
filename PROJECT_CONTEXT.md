@@ -17,7 +17,9 @@ Pada uji deployment dengan dua permintaan berurutan, permintaan pertama membaca 
 
 Pengukuran Beranda di Vercel memisahkan waktu hingga Google membalas permintaan awal dan waktu mengambil JSON setelah pengalihan. Lokasi proses Vercel disertakan saat tersedia. Eksperimen lokasi menggunakan `--regions sin1` pada deployment uji. Perbandingan durasi antarregion belum diukur.
 
-Pengukuran Singapura mencatat `vercel_gas` 8.219 ms, `gas_post` 7.841 ms, `gas_result` 377 ms, `gas` 5.600 ms, `gas_auth` 4.653 ms dan `gas_data` 849 ms. Akses.gs memakai ulang konfigurasi yang baru dibaca dalam tahap otorisasi yang sama. Simulasi Beranda mengurangi pembacaan properti dari 36 ke 31 pada jalur direktori dan 23 ke 21 pada jalur cache. Pemeriksaan ulang di bawah lock membaca konfigurasi langsung. Durasi perubahan ini di GAS belum diukur.
+Pengukuran Singapura mencatat `vercel_gas` 8.219 ms, `gas_post` 7.841 ms, `gas_result` 377 ms, `gas` 5.600 ms, `gas_auth` 4.653 ms dan `gas_data` 849 ms. Akses.gs memakai ulang konfigurasi yang baru dibaca dalam tahap otorisasi yang sama. Simulasi Beranda mengurangi pembacaan properti dari 36 ke 31 pada jalur direktori dan 23 ke 21 pada jalur cache. Pemeriksaan ulang di bawah lock membaca konfigurasi langsung.
+
+Setelah perubahan konfigurasi, satu pengukuran dengan cache aktif di Singapura mencatat `vercel_gas` 5.365 ms, `gas_post` 5.107 ms, `gas_result` 258 ms, `gas` 3.010 ms, `gas_auth` 213 ms, dan `gas_data` 2.730 ms. Entri cache berusia 15.024 ms. Hasil ini mencatat jalur cache dan belum menjadi perbandingan durasi dengan kondisi cache yang sama.
 
 Pengguna mengukur pemuatan Beranda 13.770 ms, dengan durasi panggilan 13.479 ms dan waktu kerja GAS 8.866 ms. Perubahan di VercelUji.gs memakai ulang koneksi spreadsheet selama satu permintaan. Dalam simulasi web app tanpa spreadsheet aktif, pembukaan spreadsheet utama turun dari 3 ke 1 untuk Beranda, dari 6 ke 1 untuk memulai login, dan dari 24 ke 1 untuk callback.
 

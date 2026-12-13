@@ -22,6 +22,7 @@ Pemeriksaan mengabaikan baris yang seluruh hasil selnya kosong, termasuk hasil k
 - Uji deployment mengonfirmasi permintaan Beranda kedua memakai entri cache yang dibuat pada permintaan pertama.
 - Ukur permintaan awal GAS dan pengambilan JSON setelah pengalihan. Sertakan lokasi Vercel Function pada respons Beranda ketika tersedia.
 - Pakai ulang pembacaan konfigurasi dalam satu tahap pemeriksaan sesi dan baca ulang konfigurasi ketika masuk ke pemeriksaan di bawah lock.
+- Pengukuran Beranda di Singapura dengan cache terpakai mencatat panggilan Vercel ke GAS 5,365 detik dan pemeriksaan sesi 213 ms.
 
 ## Prototipe frontend Vercel
 - Tambahkan halaman masuk demonstrasi, Beranda responsif, dan fungsi API berisi data simulasi pada folder vercel-preview.
