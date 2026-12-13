@@ -28,9 +28,10 @@ function idSpreadsheetAkses_(input){
   if(id===databaseAkses_().getId())throw Error('Spreadsheet akses harus berupa file terpisah dari database pelatihan.');
   return id;
 }
-function bukuAkses_(pending){
+function bukuAkses_(pending,cfg){
   if(!pending&&memoHandle_&&memoHandle_.buku)return memoHandle_.buku;
-  const cfg=konfigurasiAkses_();if(!cfg||(!pending&&cfg.status!=='SIAP')||cfg.schema!==1)throw Error('Manajemen akses belum disiapkan. Buka panel dari menu spreadsheet.');
+  if(cfg===undefined)cfg=konfigurasiAkses_();
+  if(!cfg||(!pending&&cfg.status!=='SIAP')||cfg.schema!==1)throw Error('Manajemen akses belum disiapkan. Buka panel dari menu spreadsheet.');
   const idUtama=databaseAkses_().getId();
   if(cfg.id===idUtama)throw Error('Konfigurasi akses tidak boleh menunjuk database utama.');
   const book=ukurTahap_('buka_buku',()=>SpreadsheetApp.openById(cfg.id)),kunciPemilik='PEMILIK-BUKU-AKSES|'+cfg.id+'|'+idUtama,pakaiCache=!pending&&cacheKonteksAktif_();
@@ -1591,7 +1592,13 @@ function cabutSesiTersimpan_(token){
  const value=JSON.stringify({revoked:true,expires:Date.now()+4*3600000});props.setProperty(key,value);
  if(props.getProperty(key)!==value)throw Error('Pencabutan sesi belum terkonfirmasi.');cacheLoginAkses_().remove('SESI-PANITIA|'+hashAkses_(token));
 }
-function hashKonfigurasiSesiAkses_(){return hashAkses_(serialAkses_([modeAplikasiPanitia_(),konfigurasiAkses_(),konfigurasiGoogleAkses_()]));}
+function hashKonfigurasiSesiAkses_(mode=modeAplikasiPanitia_(),cfg=konfigurasiAkses_()){
+  return hashAkses_(serialAkses_([mode,cfg,konfigurasiGoogleAkses_()]));
+}
+function sesiTersimpanBerlaku_(saved,now){
+  return Boolean(saved.uid)&&!saved.revoked&&Number.isFinite(saved.created)&&Number.isFinite(saved.expires)&&
+    saved.expires<=saved.created+4*3600000&&saved.expires>now;
+}
 /** Pemanggil memegang ScriptLock dan sudah membaca direktori untuk callback ini. */
 function simpanSesiPanitia_(identity,dir,audience){
   if(!aplikasiPanitiaAktif_())throw Error('Login aplikasi belum aktif.');
@@ -1632,12 +1639,15 @@ function bacaSesiPanitiaCepat_(token,tundaJenjangAdmin,diagnostik){
       if(diagnostik)diagnostik.baca='nonaktif';
       return null;
     }
-    if(!aplikasiPanitiaAktif_()||!/^[a-f0-9]{64}$/i.test(teksAkses_(token)))return null;
+    if(!/^[a-f0-9]{64}$/i.test(teksAkses_(token)))return null;
     const raw=PropertiesService.getScriptProperties().getProperty(kunciSesiTersimpan_(token)),now=Date.now();if(!raw)return null;
     let saved;try{saved=JSON.parse(raw);}catch(e){return null;}
     if((saved.audience||'')!==(typeof jembatanVercelAktif_==='undefined'?'':jembatanVercelAktif_))return null;
-    if(saved.revoked||!saved.uid||!Number.isFinite(saved.created)||!Number.isFinite(saved.expires)||saved.expires>saved.created+4*3600000||saved.expires<=now||saved.konfigurasi!==hashKonfigurasiSesiAkses_())return null;
-    const cfg=konfigurasiAkses_();if(!cfg||cfg.status!=='SIAP'||cfg.schema!==1)return null;
+    if(!sesiTersimpanBerlaku_(saved,now))return null;
+    const mode=modeAplikasiPanitia_();
+    if(!mode.aktif)return null;
+    const cfg=konfigurasiAkses_();
+    if(!cfg||cfg.status!=='SIAP'||cfg.schema!==1||saved.konfigurasi!==hashKonfigurasiSesiAkses_(mode,cfg))return null;
     return {saved,cfg,now,versi:versiDirektoriAkses_(),ttl:ttlKonteksAkses_()};
   });
   if(!awal)return null;
@@ -1695,14 +1705,16 @@ function bacaSesiPanitia_(token,diDalamLock,tundaJenjangAdmin,diagnostik){
   return ukurTahap_('auth_penuh',()=>bacaanPermintaanAkses_?run():denganBacaanPermintaan_(true,run));
 }
 function bacaSesiPanitiaTerkunci_(token,perbarui,pilihPeran,peranAsal,diagnostik){
-  if(!aplikasiPanitiaAktif_())throw Error('SESI_BERAKHIR: Login aplikasi tidak aktif.');
+  const mode=modeAplikasiPanitia_();
+  if(!mode.aktif)throw Error('SESI_BERAKHIR: Login aplikasi tidak aktif.');
   if(!/^[a-f0-9]{64}$/i.test(teksAkses_(token)))throw Error('SESI_BERAKHIR: Silakan masuk kembali.');
   const key='SESI-PANITIA|'+hashAkses_(token),cache=cacheLoginAkses_(),props=PropertiesService.getScriptProperties(),persistentKey=kunciSesiTersimpan_(token),persistent=props.getProperty(persistentKey),raw=persistent||cache.get(key),now=Date.now();
   if(!raw)throw Error('SESI_BERAKHIR: Silakan masuk kembali.');
   let saved;try{saved=JSON.parse(raw);}catch(e){cabutSesiTersimpan_(token);throw Error('SESI_BERAKHIR: Sesi tidak valid. Silakan masuk kembali.');}
-  if(saved.revoked||!saved.uid||!Number.isFinite(saved.created)||!Number.isFinite(saved.expires)||saved.expires>saved.created+4*3600000||saved.expires<=now||saved.konfigurasi!==hashKonfigurasiSesiAkses_()){cache.remove(key);if(!saved.revoked)cabutSesiTersimpan_(token);throw Error('SESI_BERAKHIR: Sesi kedaluwarsa atau konfigurasi berubah. Silakan masuk kembali.');}
+  const berlaku=sesiTersimpanBerlaku_(saved,now),cfg=berlaku?konfigurasiAkses_():null;
+  if(!berlaku||saved.konfigurasi!==hashKonfigurasiSesiAkses_(mode,cfg)){cache.remove(key);if(!saved.revoked)cabutSesiTersimpan_(token);throw Error('SESI_BERAKHIR: Sesi kedaluwarsa atau konfigurasi berubah. Silakan masuk kembali.');}
   if((saved.audience||'')!==(typeof jembatanVercelAktif_==='undefined'?'':jembatanVercelAktif_))throw Error('SESI_DIPERLUKAN: Gunakan halaman masuk yang sesuai.');
-  const versiAwal=versiDirektoriAkses_(),mulaiBaca=Date.now(),book=ukurTahap_('buku_akses',()=>bukuAkses_()),dir=ukurTahap_('direktori',()=>direktoriAkses_(book));
+  const versiAwal=versiDirektoriAkses_(),mulaiBaca=Date.now(),book=ukurTahap_('buku_akses',()=>bukuAkses_(false,cfg)),dir=ukurTahap_('direktori',()=>direktoriAkses_(book));
   if([...kelompokTransaksiAkses_(book,dir.history).values()].some(r=>r.status_transaksi!=='SELESAI'))throw Error('AKSES_DITAHAN: Ada transaksi akses belum selesai. Hubungi Admin.');
   const found=dir.pengguna.records.find(r=>r.data.id_pengguna===saved.uid),u=found&&found.data;
   if(!u||u.status!=='aktif'||u.google_sub!==saved.sub||hashAkses_(serialAkses_(u))!==saved.versi){cabutSesiTersimpan_(token);throw Error('SESI_BERAKHIR: Akun berubah atau dinonaktifkan. Silakan masuk kembali.');}
@@ -1733,8 +1745,7 @@ function bacaSesiPanitiaTerkunci_(token,perbarui,pilihPeran,peranAsal,diagnostik
   if(!persistent&&peran===aktif){const value=JSON.stringify(saved);props.setProperty(persistentKey,value);if(props.getProperty(persistentKey)!==value)throw Error('Penyimpanan sesi belum terkonfirmasi.');}
   if(cacheKonteksAktif_()){
     try{
-      const cfg=konfigurasiAkses_();
-      cache.put(kunciKonteksAkses_(cfg.id,versiAwal,u.id_pengguna),JSON.stringify({skema:2,peranEfektif,uid:u.id_pengguna,dibuat:mulaiBaca,nama:u.nama,email:u.email_google,peran:u.peran,status:u.status,sub:u.google_sub,versi:hashAkses_(serialAkses_(u)),sejakDaftarUlang,penugasan:penugasan.map(r=>({id_program:r.id_program,id_jenjang:r.id_jenjang}))}),ttlKonteksAkses_());
+      cache.put(kunciKonteksAkses_(cfg.id,versiAwal,u.id_pengguna),JSON.stringify({skema:2,peranEfektif,uid:u.id_pengguna,dibuat:mulaiBaca,nama:u.nama,email:u.email_google,peran:u.peran,status:u.status,sub:u.google_sub,versi:saved.versi,sejakDaftarUlang,penugasan:penugasan.map(r=>({id_program:r.id_program,id_jenjang:r.id_jenjang}))}),ttlKonteksAkses_());
       if(diagnostik)diagnostik.simpan='dikirim';
     }catch(ignored){
       if(diagnostik)diagnostik.simpan='gagal';
