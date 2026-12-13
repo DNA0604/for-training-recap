@@ -13,6 +13,15 @@ function bacaMentahJenjang_(name, optional) {
 function kunciMigrasiJenjang_(){return 'MIGRASI_JENJANG|'+databasePelatihan_().getId();}
 function statusMigrasiJenjang_(){const raw=PropertiesService.getScriptProperties().getProperty(kunciMigrasiJenjang_());return raw?JSON.parse(raw):null;}
 function pastikanMigrasiJenjangSiap_(){
+  // Beranda Vercel already reads the source tables within a request-local snapshot.
+  if(typeof jembatanVercelAktif_==='string'&&jembatanVercelAktif_==='vercel_uji'&&
+     typeof konteksSesiPanitia_!=='undefined'&&konteksSesiPanitia_?.method==='muatBerandaIndex'&&
+     typeof tabelBacaanPermintaan_==='function'){
+    return tabelBacaanPermintaan_('pemeriksaan-migrasi-jenjang|'+databasePelatihan_().getId(),periksaMigrasiJenjang_);
+  }
+  return periksaMigrasiJenjang_();
+}
+function periksaMigrasiJenjang_(){
   const state=statusMigrasiJenjang_();
   if(state&&!['SELESAI','DIBATALKAN'].includes(state.status))throw Error('Migrasi Jenjang belum selesai. Buka menu Persiapan Struktur Jenjang pada salinan spreadsheet untuk memeriksa / melanjutkan.');
   const book=databasePelatihan_(),sheet=typeof sheetBacaanPermintaan_==='function'?sheetBacaanPermintaan_(book,'Jenjang'):book.getSheetByName('Jenjang');

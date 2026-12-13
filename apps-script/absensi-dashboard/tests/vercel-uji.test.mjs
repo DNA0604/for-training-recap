@@ -89,12 +89,24 @@ test('Login Vercel memakai akun tertaut, membatasi data menurut peran, dan menga
     sheets.push(sheet.getName());
     return read(sheet, ...args);
   };
+  const properties=c.PropertiesService.getScriptProperties;
+  const migrationKey=c.kunciMigrasiJenjang_();
+  let migrationReads=0;
+  c.PropertiesService.getScriptProperties=()=>{
+    const props=properties(),get=props.getProperty;
+    props.getProperty=key=>{
+      if(key===migrationKey)migrationReads++;
+      return get(key);
+    };
+    return props;
+  };
   const reads = h.t.calls.length;
   c.console = undefined;
   const data = h.send('beranda', { token: session.token });
   c.console = { log() {} };
   assert.deepEqual(h.t.calls.slice(reads), [h.t.h.ss.getId(), h.t.bookId]);
   assert.equal(data.sukses, true);
+  assert.equal(migrationReads,2); // Session scope and the Beranda read each verify Jenjang.
   assert.ok(Number.isSafeInteger(data.durasi_gas_ms) && data.durasi_gas_ms >= 0);
   const {auth, data: execution} = data.durasi_gateway_ms;
   for (const ms of [auth, execution]) assert.ok(Number.isSafeInteger(ms) && ms >= 0);
@@ -108,6 +120,10 @@ test('Login Vercel memakai akun tertaut, membatasi data menurut peran, dan menga
   assert.ok(!sheets.includes('Kehadiran'));
   assert.ok(!sheets.includes('Catatan_Perilaku'));
   assert.ok(!JSON.stringify(data).includes('SECRET-'));
+  const props=properties(), migration=props.getProperty(migrationKey);
+  props.setProperty(migrationKey,JSON.stringify({status:'PENDING',schema:1}));
+  assert.equal(h.send('beranda', {token:session.token}).sukses,false);
+  props.setProperty(migrationKey,migration);
   h.asOwner();
   c.aktifkanCacheOtorisasiPanitia();
   c.Session = sessionContext;
