@@ -1,6 +1,9 @@
 # Changelog
 
 ## Pemuatan saat menyimpan catatan perilaku
+- Periksa kesiapan migrasi Jenjang sekali per pemeriksaan integritas. Saat menyimpan catatan, olah baris penghapusan dan baris audit untuk ID permintaan terkait. Ukur verifikasi sesi dan pembacaan Riwayat_Validasi dalam tahap terpisah.
+- Aktifkan tombol Tutup sesudah penyimpanan dikonfirmasi. Daftar catatan dimuat ulang di latar belakang dan memakai indeks kehadiran per peserta pada sesi terpilih.
+- Ukur pembacaan sumber kehadiran dan pembacaan indikator khusus formulir perilaku.
 - Gunakan hasil pemeriksaan integritas Sesi, Keikutsertaan, Kehadiran, dan Catatan_Perilaku untuk validasi sebelum menyimpan catatan. Verifikasi setelah penulisan tetap membaca baris aktual dari spreadsheet.
 - Gunakan kembali pembacaan Riwayat_Validasi sebelum penulisan. Pemeriksaan duplikat tugas menggunakan daftar sesi dan indikator yang telah dibaca.
 - Tambahkan waktu tunggu lock, pemeriksaan transaksi, baca data, audit, simpan, dan verifikasi pada log WAKTU.

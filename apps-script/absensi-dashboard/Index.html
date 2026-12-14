@@ -3937,7 +3937,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           $("cancelBehavior").textContent = "Tutup";
           saving = false;
           resetScore();
-          await loadBehavior();
+          void loadBehavior();
         } catch (err) {
           $("behaviorMessage").textContent =
             (err.message || "Penyimpanan belum terkonfirmasi.") +

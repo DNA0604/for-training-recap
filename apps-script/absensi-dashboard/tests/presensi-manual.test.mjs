@@ -163,3 +163,16 @@ test('Catat Perilaku memeriksa ulang baris yang sudah tertulis saat sumber berub
  const journal=h.t.h.records('Riwayat_Validasi').filter(r=>r.jenis_tindakan==='tambah_catatan_perilaku');
  assert.deepEqual(journal.map(r=>r.status_transaksi),['PENDING','PERLU_PEMULIHAN']);
 });
+
+test('Catat Perilaku tetap menahan penghapusan tertunda dan memeriksa status terkini',()=>{
+ const h=fixture();
+ h.save(h.payload('terlambat'));
+ const hapus={jenis_tindakan:' HAPUS_DATA ',id_transaksi_perubahan:' TX-HAPUS-UJI '};
+ h.append('Riwayat_Validasi',{...hapus,status_transaksi:' pending '});
+ assert.throws(()=>catatanManual(h,'TERLAMBAT_MASUK'),/Ada penghapusan belum selesai/);
+ assert.equal(h.t.h.records('Catatan_Perilaku').length,0);
+ h.append('Riwayat_Validasi',{...hapus,status_transaksi:' selesai '});
+ const result=catatanManual(h,'TERLAMBAT_MASUK');
+ assert.equal(catatanManual(h,'TERLAMBAT_MASUK').id,result.id);
+ assert.equal(h.t.h.records('Catatan_Perilaku').length,1);
+});

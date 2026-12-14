@@ -67,8 +67,11 @@ function tambahJenjangProgramIndex(d){
   }finally{lock.releaseLock();}
 }
 /** Called by tabelIndex_ without recursively calling that reader. */
-function validasiTabelJenjang_(name,table,sumber){
+function validasiTabelJenjang_(name,table){
   pastikanMigrasiJenjangSiap_();
+  validasiRelasiTabelJenjang_(name,table);
+}
+function validasiRelasiTabelJenjang_(name,table,sumber){
   if(!['Sesi','Keikutsertaan','Kehadiran','Catatan_Perilaku','Log_Absensi'].includes(name))return;
   const jenjang=sumber&&sumber.jenjang?sumber.jenjang:bacaMentahJenjang_('Jenjang',true);if(!jenjang)return;
   const txt=v=>String(v==null?'':v).trim(),js=new Map();
@@ -119,7 +122,7 @@ function validasiIntegritasOperasionalJenjang_(opsi){
     const sumber={jenjang,sesi:null,keikutsertaan:null};
     for(const name of ['Sesi','Keikutsertaan','Kehadiran','Catatan_Perilaku','Log_Absensi']){
       const tabel=bacaMentahJenjang_(name);if(name==='Sesi')sumber.sesi=tabel;if(name==='Keikutsertaan')sumber.keikutsertaan=tabel;
-      validasiTabelJenjang_(name,tabel,sumber);
+      validasiRelasiTabelJenjang_(name,tabel,sumber);
       if(opsi?.tabelTervalidasi?.has(name))opsi.tabelTervalidasi.set(name,tabel);
     }
   });}catch(e){hapusIntegritasLolos_();throw e;}

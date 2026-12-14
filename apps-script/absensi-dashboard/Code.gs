@@ -3419,6 +3419,7 @@ function muatKehadiranIndex(idSesi,mode){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatKehadiranIndex');
   wajibPemilikIndex_();
   idSesi=String(idSesi||'').trim();
+  const mulaiBaca=Date.now();
   const ss=databasePelatihan_(),zona=ss.getSpreadsheetTimeZone();
   const sesi=tabelIndex_('Sesi',['id_sesi','id_program','nama_sesi','tanggal_sesi','jam_mulai','jam_selesai']).records.filter(s=>String(s.id_sesi).trim()===idSesi);
   if(sesi.length!==1)throw new Error('Sesi tidak ditemukan atau duplikat.');
@@ -3427,6 +3428,7 @@ function muatKehadiranIndex(idSesi,mode){
   const ikut=tabelIndex_('Keikutsertaan',['id_keikutsertaan','id_program','id_peserta','unit_kerja_saat_pelatihan','status_keikutsertaan']).records.filter(k=>String(k.id_program).trim()===String(s.id_program).trim()&&sesuaiJenjang_(s,k));
   const peserta=tabelIndex_('Peserta',['id_peserta','nama_pegawai']).records;
   const kehadiran=tabelIndex_('Kehadiran',['id_kehadiran','id_sesi','id_keikutsertaan','waktu_datang','waktu_pulang','waktu_datang_terverifikasi','waktu_pulang_terverifikasi','status_kehadiran']);
+  tandaiTahap_('kehadiran_baca_sumber',mulaiBaca);
   const map=new Map();kehadiran.records.forEach((k,n)=>{
     if(String(k.id_sesi).trim()!==idSesi)return;
     const key=String(k.id_keikutsertaan).trim();
@@ -3459,7 +3461,7 @@ function muatKehadiranIndex(idSesi,mode){
         peringatan_waktu:peringatanWaktuKehadiran_(datang,k.waktu_pulang_terverifikasi||k.waktu_pulang,s.tanggal_sesi,zona)}];
     }).sort(urutNama);
     if(mode==='peserta_perilaku')return {sukses:true,peserta:pilihan};
-    const indikator=tabelIndex_('Indikator_Perilaku',['id_indikator','kode_indikator','definisi_indikator','jenis_indikator','status_indikator']).records;
+    const indikator=ukurTahap_('kehadiran_indikator_form_perilaku',()=>tabelIndex_('Indikator_Perilaku',['id_indikator','kode_indikator','definisi_indikator','jenis_indikator','status_indikator']).records);
     return {sukses:true,zona_waktu:zona,waktu_sekarang:Utilities.formatDate(new Date(),zona,'yyyy-MM-dd HH:mm:ss'),
       indikator:indikatorFormPerilakuIndex_(indikator),peserta:pilihan};
   }
@@ -3813,9 +3815,32 @@ function muatCatatanPerilakuIndex(idSesi){
   const names=new Map(peserta.map(p=>[txt(p.id_peserta),txt(p.nama_pegawai)])),links=new Map(ikut.map(k=>[txt(k.id_keikutsertaan),names.get(txt(k.id_peserta))||'(peserta tidak ditemukan)']));
   const imap=new Map(indikator.map(i=>[txt(i.id_indikator),i]));
   const hadir=tabelIndex_('Kehadiran',['id_sesi','id_keikutsertaan','waktu_datang','waktu_datang_terverifikasi']).records.filter(k=>txt(k.id_sesi)===idSesi);
+  const hadirPerPeserta=new Map();
+  for(const kehadiran of hadir){
+    const idIkut=txt(kehadiran.id_keikutsertaan);
+    hadirPerPeserta.set(idIkut,hadirPerPeserta.has(idIkut)?null:kehadiran);
+  }
   const data=tabelIndex_('Catatan_Perilaku',['id_catatan','id_sesi','id_keikutsertaan','id_indikator','waktu_kejadian','keterangan','bukti_pendukung','sumber_catatan','status_validasi','poin_diusulkan','poin_disahkan']).records.filter(c=>txt(c.id_sesi)===idSesi);
   const waktu=v=>v instanceof Date&&!isNaN(v.getTime())?Utilities.formatDate(v,zona,'yyyy-MM-dd HH:mm:ss'):txt(v);
-  return {sukses:true,zona_waktu:zona,waktu_sekarang:Utilities.formatDate(new Date(),zona,'yyyy-MM-dd HH:mm:ss'),indikator:indikatorFormPerilakuIndex_(indikator),catatan:data.map(c=>{const i=imap.get(txt(c.id_indikator))||{};const refs=hadir.filter(k=>txt(k.id_keikutsertaan)===txt(c.id_keikutsertaan));const datang=refs.length===1?waktuDatangCatatanPerilaku_(refs[0],c):null;return {id:txt(c.id_catatan),id_tugas:txt(c.id_tugas),durasi_kejadian:c.durasi_kejadian_menit===''||c.durasi_kejadian_menit==null?null:Number(c.durasi_kejadian_menit),waktu_datang_pembanding:waktu(datang),versi:versiBarisIndex_(c),alasan_validasi:txt(c.alasan_validasi),divalidasi_oleh:txt(c.divalidasi_oleh),divalidasi_pada:waktu(c.divalidasi_pada),id_keikutsertaan:txt(c.id_keikutsertaan),nama:links.get(txt(c.id_keikutsertaan))||'(relasi peserta tidak sesuai program)',indikator:txt(i.definisi_indikator)||txt(c.id_indikator),kode:txt(i.kode_indikator),jenis:txt(i.jenis_indikator),waktu:waktu(c.waktu_kejadian),keterangan:txt(c.keterangan),bukti:txt(c.bukti_pendukung),sumber:txt(c.sumber_catatan),status:txt(c.status_validasi)||'belum_divalidasi',poin:c.poin_disahkan===''||c.poin_disahkan==null?null:Number(c.poin_disahkan),mulai_izin:waktu(c.waktu_mulai_izin),selesai_izin:waktu(c.waktu_selesai_izin),durasi_izin_menit:c.waktu_mulai_izin instanceof Date&&c.waktu_selesai_izin instanceof Date&&c.waktu_selesai_izin>c.waktu_mulai_izin?(c.waktu_selesai_izin-c.waktu_mulai_izin)/60000:null,status_pengurangan_jp:txt(c.status_pengurangan_jp)};}).sort((a,b)=>b.waktu.localeCompare(a.waktu))};
+  const sekarang=Utilities.formatDate(new Date(),zona,'yyyy-MM-dd HH:mm:ss'),pilihanIndikator=indikatorFormPerilakuIndex_(indikator);
+  const catatan=data.map(c=>{
+    const idIkut=txt(c.id_keikutsertaan),i=imap.get(txt(c.id_indikator))||{};
+    const datang=waktuDatangCatatanPerilaku_(hadirPerPeserta.get(idIkut),c);
+    return {
+      id:txt(c.id_catatan),id_tugas:txt(c.id_tugas),
+      durasi_kejadian:c.durasi_kejadian_menit===''||c.durasi_kejadian_menit==null?null:Number(c.durasi_kejadian_menit),
+      waktu_datang_pembanding:waktu(datang),versi:versiBarisIndex_(c),alasan_validasi:txt(c.alasan_validasi),
+      divalidasi_oleh:txt(c.divalidasi_oleh),divalidasi_pada:waktu(c.divalidasi_pada),id_keikutsertaan:idIkut,
+      nama:links.get(idIkut)||'(relasi peserta tidak sesuai program)',indikator:txt(i.definisi_indikator)||txt(c.id_indikator),
+      kode:txt(i.kode_indikator),jenis:txt(i.jenis_indikator),waktu:waktu(c.waktu_kejadian),
+      keterangan:txt(c.keterangan),bukti:txt(c.bukti_pendukung),sumber:txt(c.sumber_catatan),
+      status:txt(c.status_validasi)||'belum_divalidasi',poin:c.poin_disahkan===''||c.poin_disahkan==null?null:Number(c.poin_disahkan),
+      mulai_izin:waktu(c.waktu_mulai_izin),selesai_izin:waktu(c.waktu_selesai_izin),
+      durasi_izin_menit:c.waktu_mulai_izin instanceof Date&&c.waktu_selesai_izin instanceof Date&&c.waktu_selesai_izin>c.waktu_mulai_izin?(c.waktu_selesai_izin-c.waktu_mulai_izin)/60000:null,
+      status_pengurangan_jp:txt(c.status_pengurangan_jp)
+    };
+  }).sort((a,b)=>b.waktu.localeCompare(a.waktu));
+  return {sukses:true,zona_waktu:zona,waktu_sekarang:sekarang,indikator:pilihanIndikator,catatan};
 }
 function simpanCatatanPerilakuIndex(d){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('simpanCatatanPerilakuIndex');
@@ -3824,10 +3849,11 @@ function simpanCatatanPerilakuIndex(d){
   const idSesi=txt(d.id_sesi),idIkut=txt(d.id_keikutsertaan),idInd=txt(d.id_indikator),alasan=txt(d.keterangan),bukti=buktiDenganLampiran_(d.bukti,d.id_bukti,'PERILAKU|'+txt(d.id_sesi)+'|'+txt(d.id_keikutsertaan)),request=txt(d.id_permintaan);
   if(!idSesi||!idIkut||!idInd||!alasan||!/^[a-zA-Z0-9_-]{16,100}$/.test(request))throw new Error('Sesi, peserta, indikator, keterangan, dan ID permintaan wajib lengkap.');
   if(alasan.length>2000||bukti.length>3000)throw new Error('Keterangan maksimal 2.000 karakter.');
+  const requestKey='PERILAKU-REQ|'+request;
   const lock=LockService.getScriptLock();ukurTahap_('catatan_tunggu_lock',()=>lock.waitLock(30000));
   try{
     const tabelTervalidasi=new Map(['Sesi','Keikutsertaan','Kehadiran','Catatan_Perilaku'].map(nama=>[nama,null]));
-    const audit=ukurTahap_('catatan_periksa_transaksi',()=>pastikanTidakAdaHapusTertunda_({tabelTervalidasi}));
+    const audit=ukurTahap_('catatan_periksa_transaksi',()=>pastikanTidakAdaHapusTertunda_({tabelTervalidasi,idTransaksiCatatan:requestKey}));
     // Reuse the tables checked under this lock before the first write.
     const baca=(nama,wajib)=>{
       const tabel=tabelTervalidasi.get(nama);
@@ -3872,7 +3898,6 @@ function simpanCatatanPerilakuIndex(d){
       if(waktu.getTime()-mulai<=toleransi*60000)throw new Error('Catatan terlambat hanya untuk waktu datang yang melewati toleransi '+toleransi+' menit. Periksa kehadiran terlebih dahulu.');
     }
     tandaiTahap_('catatan_baca',mulaiBaca);
-    const requestKey='PERILAKU-REQ|'+request;
     const kejadian='PERILAKU|'+Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([idSesi,idIkut,idInd,waktu.toISOString(),alasan,bukti,durasi,task]),Utilities.Charset.UTF_8).map(b=>('0'+(b&255).toString(16)).slice(-2)).join('');
     const lateKey='TERLAMBAT|'+idSesi+'|'+idIkut;
     const key=kode==='TERLAMBAT_MASUK'?lateKey:kejadian;

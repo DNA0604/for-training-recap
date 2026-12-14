@@ -14,11 +14,20 @@ function skemaHapus_() {
 }
 function teksHapus_(v) { return String(v == null ? '' : v).trim(); }
 function nilaiHapus_(v) { return v instanceof Date ? {$date:v.toISOString()} : v; }
-function auditHapus_() {
+function auditHapus_(idTransaksiCatatan) {
   const sheet=databasePelatihan_().getSheetByName('Riwayat_Validasi');if(!sheet)throw Error('Sheet Riwayat_Validasi tidak ditemukan.');
   const values=sheet.getDataRange().getValues(),header=values[0].map(teksHapus_),required=['id_riwayat','jenis_data','id_referensi','jenis_tindakan','kolom_diubah','nilai_sebelum','nilai_sesudah','alasan_perubahan','diubah_oleh','waktu_perubahan','id_transaksi_perubahan','status_transaksi'];
   if(required.some(k=>!header.includes(k))||new Set(header.filter(Boolean)).size!==header.filter(Boolean).length)throw Error('Header Riwayat_Validasi tidak sesuai.');
-  const records=[];values.slice(1).forEach((row,i)=>{if(!row.some(v=>v!==''&&v!=null))return;const r={__baris:i+2};header.forEach((h,c)=>{if(h)r[h]=row[c];});records.push(r);});return {header,records};
+  // Untuk Catat Perilaku, ambil semua status penghapusan dan audit untuk satu ID permintaan.
+  const tindakan=header.indexOf('jenis_tindakan'),jenis=header.indexOf('jenis_data'),transaksi=header.indexOf('id_transaksi_perubahan');
+  const records=[];
+  values.slice(1).forEach((row,i)=>{
+    if(idTransaksiCatatan&&teksHapus_(row[tindakan]).toLowerCase()!=='hapus_data'&&
+       !(row[jenis]==='Catatan_Perilaku'&&row[transaksi]===idTransaksiCatatan))return;
+    if(!row.some(v=>v!==''&&v!=null))return;
+    const r={__baris:i+2};header.forEach((h,c)=>{if(h)r[h]=row[c];});records.push(r);
+  });
+  return {header,records};
 }
 function transaksiHapus_(audit) {
   const m=new Map();
@@ -27,10 +36,10 @@ function transaksiHapus_(audit) {
 }
 function pastikanTidakAdaHapusTertunda_(opsi) {
   if(typeof periksaUlangSesiPanitia_==='function')periksaUlangSesiPanitia_();
-  if(typeof pastikanTidakAdaVerifikasiTertunda_==='function')pastikanTidakAdaVerifikasiTertunda_();
-  if(typeof pastikanMigrasiJenjangSiap_==='function')pastikanMigrasiJenjangSiap_();
+  if(typeof pastikanTidakAdaVerifikasiTertunda_==='function')ukurTahap_('periksa_verifikasi_sesi',pastikanTidakAdaVerifikasiTertunda_);
   if(typeof validasiIntegritasOperasionalJenjang_==='function')validasiIntegritasOperasionalJenjang_(opsi);
-  const audit=auditHapus_();
+  else if(typeof pastikanMigrasiJenjangSiap_==='function')pastikanMigrasiJenjangSiap_();
+  const audit=ukurTahap_('baca_riwayat_validasi',()=>auditHapus_(opsi?.idTransaksiCatatan));
   if(Array.from(transaksiHapus_(audit).values()).some(r=>!['SELESAI','DIBATALKAN'].includes(r.status_transaksi)))
     throw Error('Ada penghapusan belum selesai. Buka Pengelolaan atau Peserta → Penghapusan tertunda → Periksa / lanjutkan.');
   return audit;
