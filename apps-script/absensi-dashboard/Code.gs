@@ -3472,11 +3472,18 @@ function muatKehadiranIndex(idSesi,mode){
     const manual=statusPresensiManual_(k),peringatan=peringatanWaktuKehadiran_(datang,pulang,s.tanggal_sesi,zona);
     return {manual_pending:drafManual.get(String(t.id_keikutsertaan).trim())||null,manual:manual,tidak_hadir:!!manual&&!manual.hadir,...identitas(t),status_peserta:String(t.status_keikutsertaan||''),id_kehadiran:String(k.id_kehadiran||''),versi:item?versiBarisIndex_(item.row):'',datang:waktu(k.waktu_datang),pulang:waktu(k.waktu_pulang),datang_verifikasi:waktu(k.waktu_datang_terverifikasi),pulang_verifikasi:waktu(k.waktu_pulang_terverifikasi),terlambat_menit:(k.waktu_datang_terverifikasi||k.waktu_datang) instanceof Date ? Math.max(0,((k.waktu_datang_terverifikasi||k.waktu_datang).getTime()-awalSesiIndex)/60000) : null,sudah_datang:manual?manual.hadir:datang instanceof Date&&Number.isFinite(datang.getTime()),peringatan_waktu:peringatan,toleransi_datang_menit:10,status:manual?(manual.hadir?'lengkap':manual.status):peringatan?'perlu_verifikasi':String(k.status_kehadiran||'belum_absen'),durasi_diakui:k.durasi_diakui_menit === '' || k.durasi_diakui_menit == null ? null : Number(k.durasi_diakui_menit),jp:k.jp_diakui_presisi === '' || k.jp_diakui_presisi == null ? null : Number(k.jp_diakui_presisi),status_jp:peringatan?'perlu_verifikasi':String(k.status_perhitungan_ulang||''),alasan_jp:peringatan||String(k.alasan_perhitungan_ulang||'')};
   }).sort(urutNama);
-  const kodeIzin=new Set(tabelIndex_('Indikator_Perilaku',['id_indikator','kode_indikator']).records.filter(i=>String(i.kode_indikator).trim()==='IZIN_SESI').map(i=>String(i.id_indikator).trim()));
+  const katalog=tabelIndex_('Indikator_Perilaku',['id_indikator','kode_indikator']);
+  const kodeIzin=new Set(katalog.records.filter(i=>String(i.kode_indikator).trim()==='IZIN_SESI').map(i=>String(i.id_indikator).trim()));
   const pesertaSesi=new Set(rows.map(r=>r.id_keikutsertaan.trim()));
   const izinSesi=tabelIndex_('Catatan_Perilaku',['id_sesi','id_keikutsertaan','id_indikator','status_validasi']).records.filter(c=>String(c.id_sesi).trim()===idSesi&&pesertaSesi.has(String(c.id_keikutsertaan).trim())&&kodeIzin.has(String(c.id_indikator).trim())&&String(c.status_validasi).trim().toLowerCase()!=='ditolak');
   const ringkasan={terlambat:rows.filter(r=>r.manual?r.manual.terlambat:!r.peringatan_waktu&&Number.isFinite(r.terlambat_menit)&&r.terlambat_menit>10).length,izin:new Set(izinSesi.map(c=>String(c.id_keikutsertaan).trim()).concat(rows.filter(r=>r.manual&&r.manual.status==='izin').map(r=>r.id_keikutsertaan.trim()))).size};
-  return {sukses:true,zona_waktu:zona,ringkasan:ringkasan,sesi:{...jadwal,dibatalkan:String(s.status_sesi||'').trim()==='dibatalkan',nama_pengajar:typeof namaPengajarRingkasan_==='function'?namaPengajarRingkasan_(s):'Belum ditetapkan'},peserta:rows};
+  const sesiTampilan={...jadwal,dibatalkan:String(s.status_sesi||'').trim()==='dibatalkan',nama_pengajar:typeof namaPengajarRingkasan_==='function'?namaPengajarRingkasan_(s):'Belum ditetapkan'};
+  const hasil={sukses:true,zona_waktu:zona,ringkasan,sesi:sesiTampilan,peserta:rows};
+  if(mode==='monitoring'&&['definisi_indikator','jenis_indikator','status_indikator'].every(k=>katalog.header.includes(k))){
+    hasil.indikator_perilaku=indikatorFormPerilakuIndex_(katalog.records);
+    hasil.waktu_acuan_perilaku_ms=Date.now();
+  }
+  return hasil;
 }
 function dataKoreksiIndex_(d){
   if(!d||!String(d.id_kehadiran||'').trim()||!String(d.versi||'').trim())throw new Error('Pilih kehadiran yang sudah tercatat.');

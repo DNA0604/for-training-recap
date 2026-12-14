@@ -1707,7 +1707,12 @@ function pengajarDalamKonteksAkses_(){return !!konteksSesiPanitia_&&konteksSesiP
 function terbatasDalamKonteksAkses_(){return petugasDalamKonteksAkses_()||pengajarDalamKonteksAkses_();}
 function dalamJenjangAkses_(record){if(!terbatasDalamKonteksAkses_())return true;if(!konteksSesiPanitia_.jenjang.some(j=>j.id===teksAkses_(record.id_jenjang)&&j.program===teksAkses_(record.id_program)))return false;return !pengajarDalamKonteksAkses_()||!Object.prototype.hasOwnProperty.call(record,'id_sesi')||konteksSesiPanitia_.sesi.some(s=>s.id_sesi===teksAkses_(record.id_sesi));}
 function programDalamAkses_(id){return !terbatasDalamKonteksAkses_()||konteksSesiPanitia_.jenjang.some(j=>j.program===teksAkses_(id));}
-function barisTargetAkses_(name,key,id){const t=tabelIndex_(name,[key]),r=t.records.filter(r=>teksAkses_(r[key])===teksAkses_(id));if(r.length!==1)throw Error('Target tidak tersedia dalam penugasan Anda.');return r[0];}
+function barisTargetAkses_(name,key,id,tabelTervalidasi){
+  const t=tabelIndex_(name,[key]),r=t.records.filter(r=>teksAkses_(r[key])===teksAkses_(id));
+  if(r.length!==1)throw Error('Target tidak tersedia dalam penugasan Anda.');
+  if(tabelTervalidasi?.has(name))tabelTervalidasi.set(name,t);
+  return r[0];
+}
 function wajibJenjangTargetAkses_(r){if(!dalamJenjangAkses_(r))throw Error('AKSES_DITOLAK: Target berada di luar penugasan Jenjang Anda.');return r;}
 function wajibSesiTargetAkses_(id){return wajibJenjangTargetAkses_(barisTargetAkses_('Sesi','id_sesi',id));}
 function wajibHadirTargetAkses_(id){const h=barisTargetAkses_('Kehadiran','id_kehadiran',id),s=wajibSesiTargetAkses_(h.id_sesi),k=wajibJenjangTargetAkses_(barisTargetAkses_('Keikutsertaan','id_keikutsertaan',h.id_keikutsertaan));if(!sesuaiJenjang_(s,k))throw Error('Relasi target tidak sesuai.');return h;}
@@ -1724,7 +1729,7 @@ function fungsiAplikasiPanitia_(){return {
  muatDaftarVerifikasiSesiPanitia:muatDaftarVerifikasiSesiPanitia_,muatVerifikasiSesiPanitia:muatVerifikasiSesiPanitia_,ajukanVerifikasiSesiPanitia:ajukanVerifikasiSesiPanitia_,putuskanVerifikasiSesiPanitia:putuskanVerifikasiSesiPanitia_,
  muatPengajuanKoreksiPanitia:muatPengajuanKoreksiPanitia_,putuskanPengajuanKoreksiPanitia:putuskanPengajuanKoreksiPanitia_
 };}
-function periksaIzinFungsiPanitia_(name,args){
+function periksaIzinFungsiPanitia_(name,args,tabelTervalidasi){
   if(!konteksSesiPanitia_||!['admin_pelatihan','petugas_kelas','pengajar'].includes(konteksSesiPanitia_.peran))throw Error('AKSES_DITOLAK: Peran tidak tersedia.');
   if(name==='gantiPeranAktif'||name==='catatEksporStatistikT6')return;
   if(pengajarDalamKonteksAkses_()){
@@ -1771,7 +1776,9 @@ function periksaIzinFungsiPanitia_(name,args){
     return;
   }
   if(name==='simpanCatatanPerilakuIndex'||name==='unggahBuktiIndex'&&d.jenis==='perilaku'){
-    const s=wajibSesiTargetAkses_(d.id_sesi),k=wajibJenjangTargetAkses_(barisTargetAkses_('Keikutsertaan','id_keikutsertaan',d.id_keikutsertaan));if(!sesuaiJenjang_(s,k))throw Error('Relasi peserta/sesi tidak sesuai.');return;
+    const s=wajibJenjangTargetAkses_(barisTargetAkses_('Sesi','id_sesi',d.id_sesi,tabelTervalidasi));
+    const k=wajibJenjangTargetAkses_(barisTargetAkses_('Keikutsertaan','id_keikutsertaan',d.id_keikutsertaan,tabelTervalidasi));
+    if(!sesuaiJenjang_(s,k))throw Error('Relasi peserta/sesi tidak sesuai.');return;
   }
   throw Error('AKSES_DITOLAK: Tindakan ini hanya untuk Admin Pelatihan.');
 }
@@ -1812,7 +1819,7 @@ function panggilBacaanDashboardPanitia(d){
  }catch(e){status='galat';logKesalahanOperasional_('panggilBacaanDashboardPanitia',e);throw e;}
  finally{try{catatWaktuPanggilan_('kelompok',mulai,selesaiAuth,status,rincian);}finally{tahapWaktu_=null;}}
 }
-function periksaUlangSesiPanitia_(){if(!konteksSesiPanitia_)return;if(bacaanPermintaanAkses_)bacaanPermintaanAkses_={nilai:new Map(),rumus:new Map()};const old=konteksSesiPanitia_,current=ukurTahap_('periksa_ulang',()=>{if(cacheKonteksAktif_()){const cepat=bacaSesiPanitiaCepat_(old.token,true);if(cepat)return cepat;}return bacaSesiPanitia_(old.token,true);});if(old.peran!==undefined&&current.peran!==old.peran)throw Error('PERAN_BERUBAH: Muat ulang halaman.');konteksSesiPanitia_=Object.assign(current,{token:old.token,method:old.method,args:old.args,verifikasi_id:old.verifikasi_id});periksaIzinFungsiPanitia_(old.method,old.args);}
+function periksaUlangSesiPanitia_(tabelTervalidasi){if(!konteksSesiPanitia_)return;if(bacaanPermintaanAkses_)bacaanPermintaanAkses_={nilai:new Map(),rumus:new Map()};const old=konteksSesiPanitia_,current=ukurTahap_('periksa_ulang',()=>{if(cacheKonteksAktif_()){const cepat=bacaSesiPanitiaCepat_(old.token,true);if(cepat)return cepat;}return bacaSesiPanitia_(old.token,true);});if(old.peran!==undefined&&current.peran!==old.peran)throw Error('PERAN_BERUBAH: Muat ulang halaman.');konteksSesiPanitia_=Object.assign(current,{token:old.token,method:old.method,args:old.args,verifikasi_id:old.verifikasi_id});periksaIzinFungsiPanitia_(old.method,old.args,tabelTervalidasi);}
 function saringAwalPanitia_(r){if(!terbatasDalamKonteksAkses_())return r;const data=r.data;data.program=data.program.filter(p=>programDalamAkses_(p.id_program));data.sesi=data.sesi.filter(dalamJenjangAkses_);data.jenjang=(data.jenjang||[]).filter(j=>dalamJenjangAkses_({id_jenjang:j.id,id_program:j.id_program}));data.program.forEach(p=>p.jenjang=data.jenjang.filter(j=>j.id_program===p.id_program).map(j=>j.nama).join(', '));return r;}
 function saringBerandaPanitia_(d){
  if(!terbatasDalamKonteksAkses_())return d;

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Pemuatan saat menyimpan catatan perilaku
+- Siapkan modal Catat Sikap & Perilaku dari data sesi yang sudah dimuat oleh Monitoring, dengan tombol untuk memperbarui peserta dan indikator. Muat daftar catatan saat tab Perilaku dibuka atau segera setelah simpan jika tab tersebut aktif.
+- Gunakan kembali pembacaan Sesi dan Keikutsertaan dari pemeriksaan penugasan Petugas Kelas untuk validasi integritas pada lock penyimpanan yang sama.
 - Periksa kesiapan migrasi Jenjang sekali per pemeriksaan integritas. Saat menyimpan catatan, olah baris penghapusan dan baris audit untuk ID permintaan terkait. Ukur verifikasi sesi dan pembacaan Riwayat_Validasi dalam tahap terpisah.
 - Aktifkan tombol Tutup sesudah penyimpanan dikonfirmasi. Daftar catatan dimuat ulang di latar belakang dan memakai indeks kehadiran per peserta pada sesi terpilih.
 - Ukur pembacaan sumber kehadiran dan pembacaan indikator khusus formulir perilaku.

@@ -176,3 +176,24 @@ test('Catat Perilaku tetap menahan penghapusan tertunda dan memeriksa status ter
  assert.equal(catatanManual(h,'TERLAMBAT_MASUK').id,result.id);
  assert.equal(h.t.h.records('Catatan_Perilaku').length,1);
 });
+
+test('Catat Perilaku memeriksa penugasan peserta setelah memperoleh lock',()=>{
+ const h=fixture();
+ h.save(h.payload('terlambat'));
+ const get=h.t.c.LockService.getScriptLock;
+ let waits=0,changed=false;
+ h.t.c.LockService.getScriptLock=()=>{
+  const lock=get(),wait=lock.waitLock;
+  lock.waitLock=(...args)=>{
+   if(++waits===LOCK_RPC){
+    h.t.h.patch('Keikutsertaan','KST001','id_keikutsertaan',{id_jenjang:'JEN003'});
+    changed=true;
+   }
+   return wait(...args);
+  };
+  return lock;
+ };
+ assert.throws(()=>catatanManual(h,'TERLAMBAT_MASUK'),/AKSES_DITOLAK/);
+ assert.equal(changed,true);
+ assert.equal(h.t.h.records('Catatan_Perilaku').length,0);
+});

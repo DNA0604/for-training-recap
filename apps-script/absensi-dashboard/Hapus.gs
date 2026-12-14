@@ -35,7 +35,7 @@ function transaksiHapus_(audit) {
   return m;
 }
 function pastikanTidakAdaHapusTertunda_(opsi) {
-  if(typeof periksaUlangSesiPanitia_==='function')periksaUlangSesiPanitia_();
+  if(typeof periksaUlangSesiPanitia_==='function')periksaUlangSesiPanitia_(opsi?.tabelTervalidasi);
   if(typeof pastikanTidakAdaVerifikasiTertunda_==='function')ukurTahap_('periksa_verifikasi_sesi',pastikanTidakAdaVerifikasiTertunda_);
   if(typeof validasiIntegritasOperasionalJenjang_==='function')validasiIntegritasOperasionalJenjang_(opsi);
   else if(typeof pastikanMigrasiJenjangSiap_==='function')pastikanMigrasiJenjangSiap_();

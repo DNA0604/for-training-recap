@@ -1592,7 +1592,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             autocomplete="off"
             placeholder="Ketik nama peserta…"
           /><button type="button" id="refreshBehaviorPeople" class="btn">
-            Muat Ulang Peserta
+            Muat Ulang Peserta &amp; Indikator
           </button>
           <div
             id="behaviorParticipantResults"
@@ -1901,6 +1901,8 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       let validationSelected = null,
         validationPayload = null;
       let behaviorPeople = [],
+        indikatorPerilakuSesi = null,
+        waktuAcuanPerilaku = null,
         behaviorContext = null,
         behaviorFormSeq = 0,
         behaviorSaved = false;
@@ -2177,6 +2179,8 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           "summaryLeave",
         ].forEach((id) => ($(id).textContent = "—"));
         currentSession = null;
+        indikatorPerilakuSesi = null;
+        waktuAcuanPerilaku = null;
         rows = [];
         ["total", "complete", "incomplete", "absent", "recordedAbsent"].forEach(
           (id) => ($(id).textContent = "—"),
@@ -2195,10 +2199,13 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         controls();
         message("Memuat kehadiran sesi…");
         try {
-          const r = await rpc("muatKehadiranIndex", id);
+          const r = await rpc("muatKehadiranIndex", id, "monitoring");
           if (seq !== loadSequence) return;
           if (!r || !r.sukses) throw Error("Data kehadiran tidak tersedia.");
           currentSession = r.sesi;
+          indikatorPerilakuSesi = r.indikator_perilaku;
+          if (Number.isFinite(r.waktu_acuan_perilaku_ms))
+            waktuAcuanPerilaku = { server: r.waktu_acuan_perilaku_ms, diterima: performance.now() };
           rows = r.peserta;
           zone = r.zona_waktu;
           renderSessionSummary(r);
@@ -3655,7 +3662,6 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           if (!r || !r.sukses) throw Error("Data catatan tidak tersedia.");
           behaviorRows = r.catatan;
           behaviorHasData = true;
-          behaviorIndicators = r.indikator;
           $("behaviorInfo").textContent =
             "Sesi " +
             id +
@@ -3709,7 +3715,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           .slice(0, 10);
         if (!found.length) {
           box.textContent =
-            "Peserta tidak ditemukan atau belum tercatat hadir. Klik Muat Ulang Peserta setelah presensi tercatat.";
+            "Peserta tidak ditemukan atau belum tercatat hadir. Muat ulang daftar setelah presensi tercatat.";
           return;
         }
         found.forEach((p) => {
@@ -3766,16 +3772,41 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           (p.status_presensi_manual ? "Peserta tercatat hadir melalui presensi manual." : "Peserta sudah absen datang.");
         sinkronWaktuPerilaku(true);
       }
-      async function muatUlangPesertaPerilaku() {
+      function waktuFormPerilaku() {
+        const waktu = waktuAcuanPerilaku
+          ? waktuAcuanPerilaku.server + performance.now() - waktuAcuanPerilaku.diterima
+          : Date.now();
+        return new Intl.DateTimeFormat("sv-SE", {
+          timeZone: zone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hourCycle: "h23",
+        }).format(new Date(waktu)).replace(" ", "T");
+      }
+      function tampilkanIndikatorPerilaku(indikator) {
+        const field = $("behaviorIndicator"), previous = field.value;
+        behaviorIndicators = indikator;
+        options(field, "Pilih indikator", indikator.map((i) => ({
+          id: i.id,
+          label: i.kode + " · " + i.jenis,
+        })));
+        field.value = indikator.some(i => i.id === previous) ? previous : "";
+      }
+      async function muatUlangPesertaPerilaku(denganIndikator = false) {
         if (saving || behaviorSaved || !behaviorContext) return;
         const seq = behaviorFormSeq,
           id = behaviorContext.id_sesi;
         $("refreshBehaviorPeople").disabled = true;
         try {
-          const r = await rpc("muatKehadiranIndex", id, "peserta_perilaku");
-          if (seq !== behaviorFormSeq || !$("behaviorDialog").open) return;
+          const r = await rpc("muatKehadiranIndex", id, denganIndikator ? "form_perilaku" : "peserta_perilaku");
+          if (seq !== behaviorFormSeq || !$("behaviorDialog").open || saving || behaviorSaved) return;
           if (!r || !r.sukses) throw Error("Data peserta tidak tersedia.");
           behaviorPeople = r.peserta;
+          if (denganIndikator) tampilkanIndikatorPerilaku(r.indikator);
           if (behaviorSelected) {
             const p = behaviorPeople.find(
               (p) =>
@@ -3792,6 +3823,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
               $("saveBehavior").disabled = true;
             }
           }
+          if (denganIndikator) $("behaviorIndicator").dispatchEvent(new Event("change"));
           renderPilihanPerilaku();
         } catch (e) {
           $("behaviorMessage").textContent =
@@ -3837,19 +3869,20 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         $("cancelBehavior").disabled = false;
         $("behaviorDialog").showModal();
         try {
-          const r = await rpc("muatKehadiranIndex", behaviorContext.id_sesi, "form_perilaku");
+          const r = Array.isArray(indikatorPerilakuSesi)
+            ? {
+                sukses: true,
+                zona_waktu: zone,
+                waktu_sekarang: waktuFormPerilaku(),
+                indikator: indikatorPerilakuSesi,
+                peserta: rows.filter(p => p.sudah_datang && String(p.status_peserta).toLowerCase() === "terdaftar")
+                  .map(p => ({ ...p, status_presensi_manual: p.manual?.status })),
+              }
+            : await rpc("muatKehadiranIndex", behaviorContext.id_sesi, "form_perilaku");
           if (seq !== behaviorFormSeq || !$("behaviorDialog").open) return;
           if (!r || !r.sukses) throw Error("Data formulir belum tersedia.");
-          behaviorIndicators = r.indikator;
+          tampilkanIndikatorPerilaku(r.indikator);
           behaviorPeople = r.peserta;
-          options(
-            $("behaviorIndicator"),
-            "Pilih indikator",
-            behaviorIndicators.map((i) => ({
-              id: i.id,
-              label: i.kode + " · " + i.jenis,
-            })),
-          );
           $("behaviorTime").value = String(
             r.waktu_sekarang ||
               currentSession.tanggal + " " + currentSession.mulai,
@@ -3937,7 +3970,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           $("cancelBehavior").textContent = "Tutup";
           saving = false;
           resetScore();
-          void loadBehavior();
+          if (activeTab === "perilaku") void loadBehavior();
         } catch (err) {
           $("behaviorMessage").textContent =
             (err.message || "Penyimpanan belum terkonfirmasi.") +
@@ -3970,17 +4003,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         $("behaviorTask").required = false;
         kunciFormPerilaku(false);
         try {
-          const now = new Intl.DateTimeFormat("sv-SE", {
-            timeZone: zone,
-            year: "numeric",
-            month: "2-digit",
-            day: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-            hourCycle: "h23",
-          }).format(new Date());
-          $("behaviorTime").value = now.replace(" ", "T");
+          $("behaviorTime").value = waktuFormPerilaku();
         } catch (ignored) {}
         $("saveBehavior").classList.remove("hidden");
         $("saveBehavior").textContent = "Simpan Catatan";
@@ -3998,7 +4021,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       $("behaviorAgain").addEventListener("click", catatPerilakuLagi);
       $("refreshBehaviorPeople").addEventListener(
         "click",
-        muatUlangPesertaPerilaku,
+        () => muatUlangPesertaPerilaku(true),
       );
       $("behaviorParticipantSearch").addEventListener("input", () => {
         if (saving || behaviorSaved) return;

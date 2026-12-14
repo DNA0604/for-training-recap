@@ -121,7 +121,9 @@ function validasiIntegritasOperasionalJenjang_(opsi){
   try{ukurTahap_('integritas',()=>{
     const sumber={jenjang,sesi:null,keikutsertaan:null};
     for(const name of ['Sesi','Keikutsertaan','Kehadiran','Catatan_Perilaku','Log_Absensi']){
-      const tabel=bacaMentahJenjang_(name);if(name==='Sesi')sumber.sesi=tabel;if(name==='Keikutsertaan')sumber.keikutsertaan=tabel;
+      // Catat Perilaku dapat memasok tabel yang baru dibaca saat verifikasi akses di bawah lock yang sama.
+      const tabel=opsi?.tabelTervalidasi?.get(name)||bacaMentahJenjang_(name);
+      if(name==='Sesi')sumber.sesi=tabel;if(name==='Keikutsertaan')sumber.keikutsertaan=tabel;
       validasiRelasiTabelJenjang_(name,tabel,sumber);
       if(opsi?.tabelTervalidasi?.has(name))opsi.tabelTervalidasi.set(name,tabel);
     }

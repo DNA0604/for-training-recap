@@ -82,7 +82,7 @@ test('compact recap keeps summary and CSV fields while detail is fetched for one
 test('Form Monitoring mempertahankan peserta, versi izin, indikator, dan batas Jenjang',()=>{
  const h=loadingHarness(22),staff=h.staff;
  const get=(id,mode)=>h.call(staff,'muatKehadiranIndex',id,mode);
- const full=get('SES001'),active=full.peserta.filter(p=>p.status_peserta==='terdaftar');
+ const full=get('SES001','monitoring'),active=full.peserta.filter(p=>p.status_peserta==='terdaftar');
  const leave=get('SES001','izin'),behavior=get('SES001','form_perilaku');
  assert.ok(active.some(p=>p.manual?.hadir));
  assert.ok(active.some(p=>p.manual&&!p.manual.hadir));
@@ -90,6 +90,8 @@ test('Form Monitoring mempertahankan peserta, versi izin, indikator, dan batas J
  assert.deepEqual(leave.sesi,{id_sesi:full.sesi.id_sesi,nama:full.sesi.nama,tanggal:full.sesi.tanggal,mulai:full.sesi.mulai,selesai:full.sesi.selesai});
  assert.deepEqual(behavior.peserta,active.filter(p=>p.sudah_datang).map(({id_keikutsertaan,nama,unit,datang,datang_verifikasi,peringatan_waktu,manual})=>({id_keikutsertaan,nama,unit,...(manual?{status_presensi_manual:manual.status}:{}),datang,datang_verifikasi,peringatan_waktu})));
  assert.deepEqual(behavior.indikator,h.call(staff,'muatCatatanPerilakuIndex','SES001').indikator);
+ assert.deepEqual(full.indikator_perilaku,behavior.indikator);
+ assert.ok(Number.isFinite(full.waktu_acuan_perilaku_ms));
  assert.deepEqual(get('SES001','peserta_perilaku'),{sukses:true,peserta:behavior.peserta});
- for(const mode of ['izin','form_perilaku','peserta_perilaku'])assert.throws(()=>get('SES002',mode),/AKSES_DITOLAK/);
+ for(const mode of ['monitoring','izin','form_perilaku','peserta_perilaku'])assert.throws(()=>get('SES002',mode),/AKSES_DITOLAK/);
 });
