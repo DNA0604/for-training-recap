@@ -1,5 +1,9 @@
 # Changelog
 
+## Pemuatan saat berpindah tab Monitoring
+- Pertahankan hasil yang sudah dimuat saat berpindah tab dalam sesi atau program yang sama. Tombol Muat Ulang Data memperbarui tab aktif.
+- Perbarui hasil terkait setelah pilihan sesi atau program berubah maupun setelah perubahan disimpan melalui Monitoring.
+
 ## Pemuatan saat menyimpan catatan perilaku
 - Siapkan modal Catat Sikap & Perilaku dari data sesi yang sudah dimuat oleh Monitoring, dengan tombol untuk memperbarui peserta dan indikator. Muat daftar catatan saat tab Perilaku dibuka atau segera setelah simpan jika tab tersebut aktif.
 - Gunakan kembali pembacaan Sesi dan Keikutsertaan dari pemeriksaan penugasan Petugas Kelas untuk validasi integritas pada lock penyimpanan yang sama.

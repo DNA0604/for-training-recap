@@ -2,6 +2,9 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Pemuatan saat berpindah tab Monitoring
+Di branch perf/pindah-tab-monitoring, tab Monitoring memakai hasil yang sudah ditampilkan selama halaman terbuka. Kehadiran, Catatan Perilaku, dan Daftar Izin & Sakit mengikuti sesi aktif. Rekap Program dan Nilai Perilaku mengikuti program aktif. Tab dimuat saat pertama dibuka pada pilihan yang sesuai atau ketika hasil perlu diperbarui setelah perubahan melalui aplikasi. Tombol Muat Ulang Data mengambil ulang tab aktif. Tombol muat ulang pada masing-masing tab juga mengambil data baru dari server. Perpindahan biasa antartab mempertahankan tampilan dan tidak mengirim permintaan data ulang. Respons yang tiba setelah pilihan berubah tidak ditampilkan di sesi atau program lain. Ganti Index.html dari branch tersebut.
+
 ## Pemuatan saat menyimpan catatan perilaku
 Pada 14 Desember, pengguna melaporkan catatan untuk presensi manual Terlambat tersimpan dalam 7.563 ms. Pemeriksaan transaksi memakan 4.524 ms dan mencakup integritas 1.552 ms, pemeriksaan verifikasi sesi 1.397 ms, dan pembacaan riwayat validasi 318 ms.
 

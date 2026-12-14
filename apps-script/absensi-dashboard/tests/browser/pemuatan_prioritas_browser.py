@@ -1,13 +1,20 @@
-"""Actual injected pages with independently held location, primary data and attendance responses."""
+"""Loading order and tab reuse on injected pages with controlled responses."""
 import json,subprocess
 from pathlib import Path
 from urllib.parse import urlparse,parse_qs
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[2];REPO=ROOT.parents[1]
-script=r"""import {loadingHarness} from './apps-script/absensi-dashboard/tests/support/pemuatan-audit-harness.mjs';const h=loadingHarness(22),t=h.t,responses={};for(const [name,args] of [['muatAwalIndex',[]],['muatKehadiranIndex',['SES001']],['muatKelolaProgramIndex',['PRG001']],['muatRingkasanPesertaIndex',['PRG001']],['muatKelolaPengajar',[]],['muatPenghapusanTertundaIndex',[]],['muatDaftarVerifikasiSesiPanitia',[]],['muatPengajuanKoreksiPanitia',[]]])responses[name]=h.call(h.admin,name,...args);const participants=Object.fromEntries(['','JEN001','JEN003'].map(j=>[j,h.call(h.admin,'muatPesertaProgramIndex','PRG001','',0,j)]));process.stdout.write(JSON.stringify({html:Object.fromEntries(['Index','Peserta','Pengelolaan'].map(n=>[n,t.c.keluaranAplikasiPanitia_(n,n).content])),login:h.admin,identity:t.c.muatSesiAplikasiPanitia(h.admin.token),responses,participants}));"""
+script=r"""import {loadingHarness} from './apps-script/absensi-dashboard/tests/support/pemuatan-audit-harness.mjs';
+console.log=()=>{};
+const h=loadingHarness(22),t=h.t,responses={};
+for(const [name,args] of [['muatAwalIndex',[]],['muatKelolaProgramIndex',['PRG001']],['muatRingkasanPesertaIndex',['PRG001']],['muatKelolaPengajar',[]],['muatPenghapusanTertundaIndex',[]],['muatDaftarVerifikasiSesiPanitia',[]],['muatPengajuanKoreksiPanitia',[]],['muatRekapJPProgramIndex',['PRG001','ringkas']],['muatNilaiPerilakuProgramIndex',['PRG001']]])responses[name]=h.call(h.admin,name,...args);
+const sessions=Object.fromEntries(['SES001','SES004'].map(id=>[id,Object.fromEntries([['muatKehadiranIndex',[id,'monitoring']],['muatCatatanPerilakuIndex',[id]],['muatDaftarIzinIndex',[id]]].map(([name,args])=>[name,h.call(h.admin,name,...args)]))]));
+const participants=Object.fromEntries(['','JEN001','JEN003'].map(j=>[j,h.call(h.admin,'muatPesertaProgramIndex','PRG001','',0,j)]));
+process.stdout.write(JSON.stringify({html:Object.fromEntries(['Index','Peserta','Pengelolaan'].map(n=>[n,t.c.keluaranAplikasiPanitia_(n,n).content])),login:h.admin,identity:t.c.muatSesiAplikasiPanitia(h.admin.token),responses,participants,sessions}));"""
 f=json.loads(subprocess.check_output(['node','--input-type=module','-e',script],cwd=REPO,text=True))
 MOCK=r'''
 window.calls=[];window.locations=[];window.primary=[];window.attendance=[];
+window.behavior=[];window.holdBehaviorFor='';
 window.holdLocation=true;window.holdPrimary=true;window.holdAttendance=true;window.attendanceFailure=false;
 sessionStorage.setItem(F.login.storage_key,F.login.token);
 function value(name,arg){
@@ -15,6 +22,7 @@ function value(name,arg){
  if(name==='panggilBacaanDashboardPanitia')return {sukses:true,hasil:arg.permintaan.map(p=>({sukses:true,data:value('panggilAplikasiPanitia',p)}))};
  if(name!=='panggilAplikasiPanitia')throw Error('Unexpected native request '+name);
  const rpc=arg.nama;if(rpc==='muatKehadiranIndex'&&attendanceFailure)throw Error('Kehadiran belum dapat dimuat');
+ if(['muatKehadiranIndex','muatCatatanPerilakuIndex','muatDaftarIzinIndex'].includes(rpc))return F.sessions[arg.args[0]][rpc];
  if(rpc==='muatPesertaProgramIndex')return F.participants[arg.args[3]||''];
  if(!(rpc in F.responses))throw Error('Unexpected application request '+rpc);
  return F.responses[rpc];
@@ -23,12 +31,14 @@ function bridge(ok,bad){return new Proxy({},{get(t,name){if(name==='withSuccessH
  calls.push({name,arg,at:performance.now()});const work=()=>{try{ok?.(value(name,arg));}catch(e){bad?.(e);}};
  if(name==='panggilAplikasiPanitia'&&arg.nama==='muatAwalIndex'&&holdPrimary)primary.push(work);
  else if(name==='panggilAplikasiPanitia'&&arg.nama==='muatKehadiranIndex'&&holdAttendance)attendance.push(work);
+ else if(name==='panggilAplikasiPanitia'&&arg.nama==='muatCatatanPerilakuIndex'&&arg.args[0]===holdBehaviorFor)behavior.push(work);
  else setTimeout(work,0);
 };}});}
 window.google={script:{run:bridge(),history:{replace(){}},host:{close(){}},url:{getLocation(fn){const work=()=>fn({parameter:window.params});if(holdLocation)locations.push(work);else setTimeout(work,0);}}}};
 window.releaseLocation=()=>{holdLocation=false;locations.splice(0).forEach(fn=>fn());};
 window.releasePrimary=()=>{holdPrimary=false;primary.splice(0).forEach(fn=>fn());};
 window.releaseAttendance=()=>{holdAttendance=false;attendance.splice(0).forEach(fn=>fn());};
+window.countRequests=rpc=>calls.flatMap(c=>c.arg?.permintaan||[c.arg]).filter(arg=>arg?.nama===rpc).length;
 '''
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
@@ -77,5 +87,37 @@ with sync_playwright() as p:
  # Unknown level falls back to the same program-wide list; a direct program change resets the old filter.
  page,errors=page_for('Peserta',query='program=PRG001&jenjang=UNKNOWN');page.wait_for_function('primary.length===1');page.evaluate('releaseLocation();releasePrimary()');expect(page.locator('#participantJenjang')).to_have_value('')
  assert page.evaluate("calls.filter(c=>c.arg?.nama==='muatPesertaProgramIndex').length")==1
- assert not errors,errors;page.close();browser.close()
-print('PASS: parallel URL/program preparation at desktop/mobile, one correct-level participant load, fresh reload, primary Monitoring ahead of history, failed/no-session fallback, unchanged ten-person management summary; Google services mocked.')
+ assert not errors,errors;page.close()
+ for width in [1440,390]:
+  page,errors=page_for('Index',width);page.wait_for_function('primary.length===1');page.evaluate('releaseLocation();releasePrimary()')
+  page.wait_for_function('attendance.length===1');page.evaluate('releaseAttendance()');expect(page.locator('#total')).to_have_text('22')
+  page.evaluate("holdBehaviorFor='SES001'")
+  page.locator('#tabPerilaku').click();page.wait_for_function('behavior.length===1')
+  page.locator('#tabSesi').click();expect(page.locator('#total')).to_have_text('22')
+  page.locator('#tabPerilaku').click();assert page.evaluate('behavior.length')==1
+  page.evaluate("holdBehaviorFor='';behavior.splice(0).forEach(fn=>fn())")
+  expect(page.locator('#behaviorInfo')).to_contain_text('Sesi SES001')
+  page.locator('#tabIzin').click();expect(page.locator('#izinInfo')).to_contain_text('Sesi SES001')
+  page.locator('#tabRekap').click();expect(page.locator('#recapTotal')).to_have_text(str(len(f['responses']['muatRekapJPProgramIndex']['peserta'])))
+  page.locator('#tabNilai').click();expect(page.locator('#refreshScore')).to_be_enabled()
+  names=['muatKehadiranIndex','muatCatatanPerilakuIndex','muatDaftarIzinIndex','muatRekapJPProgramIndex','muatNilaiPerilakuProgramIndex']
+  for tab in ['tabSesi','tabRekap','tabIzin','tabNilai','tabPerilaku','tabSesi']:
+   page.locator('#'+tab).click()
+  assert page.evaluate('names=>names.map(countRequests)',names)==[1,1,1,1,2]
+  page.evaluate("F.sessions.SES001.muatDaftarIzinIndex.zona_waktu='Asia/Makassar'")
+  page.locator('#tabIzin').click();expect(page.locator('#izinInfo')).to_have_text('Sesi SES001 · Asia/Jakarta')
+  page.locator('#refresh').click()
+  page.wait_for_function("countRequests('muatDaftarIzinIndex')===2")
+  expect(page.locator('#izinInfo')).to_have_text('Sesi SES001 · Asia/Makassar')
+  assert page.evaluate('names=>names.map(countRequests)',names)==[1,1,2,1,2]
+  page.locator('#tabPerilaku').click();page.evaluate("holdBehaviorFor='SES001'")
+  page.locator('#refreshBehavior').click();page.wait_for_function('behavior.length===1')
+  page.locator('#sesi').select_option('SES004');expect(page.locator('#behaviorInfo')).to_contain_text('Sesi SES004')
+  page.evaluate("holdBehaviorFor='';behavior.splice(0).forEach(fn=>fn())")
+  page.locator('#tabIzin').click();expect(page.locator('#izinInfo')).to_contain_text('Sesi SES004')
+  page.locator('#tabPerilaku').click();expect(page.locator('#behaviorInfo')).to_contain_text('Sesi SES004')
+  page.locator('#tabSesi').click();expect(page.locator('#sessionInfo')).to_contain_text('Praktik lanjutan')
+  assert page.evaluate('names=>names.map(countRequests)',names)==[2,3,3,1,2]
+  assert not errors,errors;page.close()
+ browser.close()
+print('PASS: startup priorities, retained Monitoring tabs, active-tab reload, and isolation of late responses on desktop and mobile.')

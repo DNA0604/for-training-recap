@@ -1926,6 +1926,21 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         recapSeq = 0,
         recapLoading = false,
         activeTab = "sesi";
+      const bagianMonitoring = {
+        sesi: { pilihan: "sesi", sibuk: () => loading, siap: () => currentSession?.id_sesi === $("sesi").value, muat: load },
+        rekap: { pilihan: "program", sibuk: () => recapLoading, siap: () => recapProgram === $("program").value, muat: loadRecap },
+        perilaku: { pilihan: "sesi", sibuk: () => behaviorLoading, siap: () => behaviorHasData, muat: loadBehavior },
+        izin: { pilihan: "sesi", sibuk: () => izinLoading, siap: () => izinHasData, muat: loadIzin },
+        nilai: { pilihan: "program", sibuk: () => scoreLoading, siap: () => scoreProgram === $("program").value, muat: loadScore },
+      };
+      function dapatMuatBagian(bagian) {
+        return Boolean($(bagian.pilihan).value) && !bagian.sibuk();
+      }
+      function muatBagianAktif(ulang = false) {
+        const bagian = bagianMonitoring[activeTab];
+        if (document.documentElement.hasAttribute("data-panitia-locked") || ulang && (saving || publishing)) return;
+        if (dapatMuatBagian(bagian) && (ulang || !bagian.siap())) void bagian.muat();
+      }
       let buktiUploadState = { izin: null, perilaku: null };
       function idUnggah() {
         const a = new Uint32Array(4);
@@ -2058,8 +2073,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           recapProgram !== $("program").value;
         const ready =
           Boolean(currentSession) && !loading && !saving && !publishing;
-        $("refresh").disabled =
-          !$("sesi").value || loading || saving || publishing;
+        $("refresh").disabled = saving || publishing || !dapatMuatBagian(bagianMonitoring[activeTab]);
         $("publish").disabled = !ready;
         $("quickBehavior").disabled = !ready;
         $("quickLeave").disabled = !ready;
@@ -2193,10 +2207,9 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       async function load() {
         const id = $("sesi").value,
           seq = ++loadSequence;
+        loading = Boolean(id);
         clearData();
         if (!id) return;
-        loading = true;
-        controls();
         message("Memuat kehadiran sesi…");
         try {
           const r = await rpc("muatKehadiranIndex", id, "monitoring");
@@ -2233,7 +2246,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           message(
             "Data dimuat pukul " +
               new Date().toLocaleTimeString("id-ID") +
-              ". Klik Muat Ulang Data setelah mencoba scan.",
+              ". Untuk melihat scan terbaru, pilih Muat Ulang Data di Kehadiran Sesi.",
             "success",
           );
         } catch (e) {
@@ -2494,7 +2507,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             manualDrafts.set(manualKey(p),manualPayload);
           }
           const r=await rpc('simpanPresensiManualIndex',manualPayload);if(!r||!r.sukses)throw Error(r&&r.pesan||'Presensi belum tersimpan.');
-          manualDrafts.delete(manualKey(p));manualPayload=null;$('manualDialog').close();saving=false;resetRecap();resetIzin();await load();message(r.pesan,'success');
+          manualDrafts.delete(manualKey(p));manualPayload=null;$('manualDialog').close();saving=false;resetDataTurunanKehadiran();await load();message(r.pesan,'success');
         }catch(e){$('manualMessage').textContent=(e.message||'Penyimpanan belum terkonfirmasi.')+(manualPayload?' Pilih Coba Lagi untuk mengirim permintaan yang sama. Jika data berubah atau ditolak, tutup dan muat ulang tabel.':' Periksa file dan coba lagi; presensi belum dikirim.');}
         finally{saving=false;manualControls();controls();}
       });
@@ -2745,7 +2758,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           if (!r || !r.sukses) throw Error("Hasil penyimpanan tidak tersedia.");
           $("editDialog").close();
           saving = false;
-          resetRecap();
+          resetDataTurunanKehadiran();
           await load();
           message(r.pesan, "success");
         } catch (err) {
@@ -2842,10 +2855,18 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           (p) => JSON.stringify(p.kategori_pelatihan) === $("kategori").value,
         );
       }
-      function resetPilihanSesi() {
+      function resetDataTurunanKehadiran() {
         resetScore();
-        resetBehavior();
         resetRecap();
+        resetBehavior();
+        resetIzin();
+      }
+      function resetPilihanSesi(programBerubah = true) {
+        if (programBerubah) resetDataTurunanKehadiran();
+        else {
+          resetBehavior();
+          resetIzin();
+        }
         ++loadSequence;
         loading = false;
         options($("sesi"), "Pilih program terlebih dahulu", []);
@@ -2868,7 +2889,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         resetPilihanSesi();
       });
       $("jenjang").addEventListener("change", () => {
-        if(modernJenjang){resetPilihanSesi();isiSesiJenjang();return;}
+        if(modernJenjang){resetPilihanSesi(false);isiSesiJenjang();return;}
         const daftar = kategoriDipilih().filter(
           (p) => JSON.stringify(p.jenjang) === $("jenjang").value,
         );
@@ -2906,6 +2927,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           saving = false;
           resetRecap();
           await load();
+          muatBagianAktif();
           toast(r.pesan, r.bermasalah.length || r.perlu_verifikasi ? "error" : "success");
         } catch (e) {
           message("");
@@ -3241,16 +3263,14 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           "aria-pressed",
           String(tab === "perilaku"),
         );
-        if (tab === "rekap") loadRecap();
         $("scorePanel").classList.toggle("hidden", tab !== "nilai");
         $("tabNilai").className = "btn " + (tab === "nilai" ? "primary" : "");
         $("tabNilai").setAttribute("aria-pressed", String(tab === "nilai"));
-        if (tab === "perilaku") loadBehavior();
-        if (tab === "nilai") loadScore();
         $("izinPanel").classList.toggle("hidden", tab !== "izin");
         $("tabIzin").className = "btn " + (tab === "izin" ? "primary" : "");
         $("tabIzin").setAttribute("aria-pressed", String(tab === "izin"));
-        if (tab === "izin") loadIzin();
+        controls();
+        muatBagianAktif();
       }
       function openValidation(r) {
         if (saving) return;
@@ -3340,6 +3360,8 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           validationPayload = null;
           saving = false;
           resetScore();
+          resetRecap();
+          resetIzin();
           await loadBehavior();
           message(r.pesan, "success");
         } catch (err) {
@@ -3494,7 +3516,6 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       $("izinSearch").addEventListener("input", renderIzin);
 
       function resetBehavior() {
-        resetIzin();
         behaviorHasData = false;
         behaviorType = "positif";
         ++behaviorSeq;
@@ -3970,6 +3991,8 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           $("cancelBehavior").textContent = "Tutup";
           saving = false;
           resetScore();
+          resetRecap();
+          resetBehavior();
           if (activeTab === "perilaku") void loadBehavior();
         } catch (err) {
           $("behaviorMessage").textContent =
@@ -4069,11 +4092,6 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         if (!off) $("behaviorDuration").value = "";
         if (!task) $("behaviorTask").value = "";
         sinkronWaktuPerilaku();
-      });
-      $("sesi").addEventListener("change", () => {
-        resetBehavior();
-        if (activeTab === "perilaku") loadBehavior();
-        if (activeTab === "izin") loadIzin();
       });
       const baseRuleSpec = [
         ["nilai_dasar", "Nilai awal", 0, 100, 1],
@@ -4305,6 +4323,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           const r = await rpc("simpanAturanPerilakuProgramIndex", payload);
           if (!r || !r.sukses) throw Error("Hasil penyimpanan belum tersedia.");
           saving = false;
+          resetRecap();
           await loadScore();
           message(r.pesan, "success");
         } catch (err) {
@@ -4384,7 +4403,13 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         return new Promise(resolve=>{indicatorDeleteResolve=resolve;indicatorDeleteConfirming=true;kunciIndikator(true);controls();$('indicatorDeleteConfirmDialog').showModal();$('cancelIndicatorDelete').focus();});
       }
       $('cancelIndicatorDelete').addEventListener('click',()=>finishIndicatorDeleteConfirm(false));$('approveIndicatorDelete').addEventListener('click',()=>finishIndicatorDeleteConfirm(true));$('indicatorDeleteConfirmDialog').addEventListener('cancel',e=>{e.preventDefault();finishIndicatorDeleteConfirm(false);});
+      function resetTampilanIndikator() {
+        indikatorPerilakuSesi = null;
+        resetBehavior();
+        resetRecap();
+      }
       async function finishIndicatorDeletion(result,target){
+        resetTampilanIndikator();
         saving=false;kunciIndikator(false);if(!await loadScore())throw Error('Hasil transaksi diterima, tetapi katalog belum berhasil dimuat ulang.');const still=scoreCatalog.find(i=>i.id===target.id);
         if(!still){$('indicatorDialog').close();resetIndicatorForm();message(result.pesan,'success');}
         else{indicatorDeleteRequest=null;indicatorDeletePending=null;openIndicatorEdit(still);$('indicatorMessage').textContent=result.pesan;}
@@ -4498,6 +4523,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           resetIndicatorForm();
           message(r.pesan, "success");
           saving = false;
+          resetTampilanIndikator();
           await loadScore();
           $("ruleDetails").open = true;
           message(
@@ -4694,32 +4720,27 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       }
       function isiSesiJenjang(){options($("sesi"),'Pilih sesi',allSessions.filter(s=>s.id_program===$("program").value&&s.id_jenjang===$("jenjang").value).map(s=>({id:s.id_sesi,label:s.nama_sesi+' · '+s.id_sesi})));controls();}
       $("program").addEventListener("change", () => {
-        if(modernJenjang){const js=monitoringJenjang.filter(j=>j.id_program===$("program").value);options($("jenjang"),'Pilih Jenjang',js.map(j=>({id:j.id,label:j.nama})));$("jenjang").value=js.length===1?js[0].id:'';resetPilihanSesi();isiSesiJenjang();if(activeTab==='rekap')loadRecap();if(activeTab==='nilai')loadScore();return;}
-        resetScore();
-        resetBehavior();
-        resetRecap();
-        ++loadSequence;
-        loading = false;
-        options(
-          $("sesi"),
-          "Pilih sesi",
-          allSessions
-            .filter((s) => s.id_program === $("program").value)
-            .map((s) => ({
-              id: s.id_sesi,
-              label: s.nama_sesi + " · " + s.id_sesi,
-            })),
-        );
-        resetQR();
-        clearData();
-        if (activeTab === "rekap") loadRecap();
-        if (activeTab === "nilai") loadScore();
+        resetPilihanSesi();
+        if (modernJenjang) {
+          const js = monitoringJenjang.filter(j => j.id_program === $("program").value);
+          options($("jenjang"), "Pilih Jenjang", js.map(j => ({ id: j.id, label: j.nama })));
+          $("jenjang").value = js.length === 1 ? js[0].id : "";
+          isiSesiJenjang();
+        } else {
+          options($("sesi"), "Pilih sesi", allSessions.filter(s => s.id_program === $("program").value)
+            .map(s => ({ id: s.id_sesi, label: s.nama_sesi + " · " + s.id_sesi })));
+        }
+        controls();
+        muatBagianAktif();
       });
       $("sesi").addEventListener("change", () => {
+        resetBehavior();
+        resetIzin();
         resetQR();
-        load();
+        void load();
+        if (activeTab === "perilaku" || activeTab === "izin") muatBagianAktif();
       });
-      $("refresh").addEventListener("click", load);
+      $("refresh").addEventListener("click", () => muatBagianAktif(true));
       $("search").addEventListener("input", () => {attendancePage = 0; render();});
       $("attendancePrev").addEventListener("click", () => {if (loading || saving || publishing || attendancePage === 0) return; attendancePage--; render(); $("tableBody").closest('.attendance-tablebox').scrollTop = 0;});
       $("attendanceNext").addEventListener("click", () => {if (loading || saving || publishing || $("attendanceNext").disabled) return; attendancePage++; render(); $("tableBody").closest('.attendance-tablebox').scrollTop = 0;});
