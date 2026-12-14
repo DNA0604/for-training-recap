@@ -150,3 +150,16 @@ test('Terlambat Masuk pada presensi manual memakai waktu aktual catatan setelah 
  h.save(h.payload('hadir'));
  assert.equal(detail().status,'perlu_dilengkapi');
 });
+
+test('Catat Perilaku memeriksa ulang baris yang sudah tertulis saat sumber berubah setelah simpan',()=>{
+ const h=fixture();
+ h.save(h.payload('terlambat'));
+ h.t.h.fault(event=>{
+  if(event.name!=='Catatan_Perilaku'||event.op!=='after')return;
+  const table=h.t.h.store.Catatan_Perilaku.values;
+  table[event.r-1][table[0].indexOf('keterangan')]='Perubahan setelah tulis';
+ });
+ assert.throws(()=>catatanManual(h,'TERLAMBAT_MASUK'),/Transaksi perlu diperiksa.*Verifikasi penyimpanan gagal/);
+ const journal=h.t.h.records('Riwayat_Validasi').filter(r=>r.jenis_tindakan==='tambah_catatan_perilaku');
+ assert.deepEqual(journal.map(r=>r.status_transaksi),['PENDING','PERLU_PEMULIHAN']);
+});

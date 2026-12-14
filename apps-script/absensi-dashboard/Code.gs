@@ -3826,14 +3826,22 @@ function simpanCatatanPerilakuIndex(d){
   if(alasan.length>2000||bukti.length>3000)throw new Error('Keterangan maksimal 2.000 karakter.');
   const lock=LockService.getScriptLock();ukurTahap_('catatan_tunggu_lock',()=>lock.waitLock(30000));
   try{
-    const audit=ukurTahap_('catatan_periksa_transaksi',pastikanTidakAdaHapusTertunda_);
+    const tabelTervalidasi=new Map(['Sesi','Keikutsertaan','Kehadiran','Catatan_Perilaku'].map(nama=>[nama,null]));
+    const audit=ukurTahap_('catatan_periksa_transaksi',()=>pastikanTidakAdaHapusTertunda_({tabelTervalidasi}));
+    // Reuse the tables checked under this lock before the first write.
+    const baca=(nama,wajib)=>{
+      const tabel=tabelTervalidasi.get(nama);
+      if(!tabel)return tabelIndex_(nama,wajib);
+      for(const kolom of wajib)if(!tabel.header.includes(kolom))throw Error('Kolom '+kolom+' tidak ditemukan di '+nama);
+      return tabel;
+    };
     const mulaiBaca=Date.now();
     if(!audit.header.includes('bukti_pendukung'))throw Error('Kolom bukti_pendukung tidak ditemukan di Riwayat_Validasi');
     const ss=databasePelatihan_(),zona=ss.getSpreadsheetTimeZone();
-    const sesiProgram=tabelIndex_('Sesi',['id_sesi','id_program','tanggal_sesi','jam_mulai']).records;
+    const sesiProgram=baca('Sesi',['id_sesi','id_program','tanggal_sesi','jam_mulai']).records;
     const sesi=sesiProgram.filter(s=>txt(s.id_sesi)===idSesi);
     if(sesi.length!==1)throw new Error('Sesi tidak ditemukan atau duplikat.');
-    const ikut=tabelIndex_('Keikutsertaan',['id_keikutsertaan','id_program','status_keikutsertaan']).records.filter(k=>txt(k.id_keikutsertaan)===idIkut&&txt(k.id_program)===txt(sesi[0].id_program)&&sesuaiJenjang_(sesi[0],k));
+    const ikut=baca('Keikutsertaan',['id_keikutsertaan','id_program','status_keikutsertaan']).records.filter(k=>txt(k.id_keikutsertaan)===idIkut&&txt(k.id_program)===txt(sesi[0].id_program)&&sesuaiJenjang_(sesi[0],k));
     wajibSesiOperasionalT5_(sesi[0]);
     if(ikut.length===1)wajibPesertaOperasionalT5_(ikut[0].id_peserta);
     if(ikut.length!==1||txt(ikut[0].status_keikutsertaan).toLowerCase()!=='terdaftar')throw new Error('Peserta tidak terdaftar aktif pada program sesi ini.');
@@ -3845,8 +3853,8 @@ function simpanCatatanPerilakuIndex(d){
     const durasi=kode==='OFF_CAM'?(d.durasi===''||d.durasi==null?NaN:Number(d.durasi)):null;
     if(taskCodes.includes(kode)&&(!task||!/^[A-Z0-9][A-Z0-9_.\/-]{0,79}$/.test(task)))throw new Error('Isi ID tugas, maksimal 80 karakter huruf/angka, titik, garis, atau garis miring.');
     if(kode==='OFF_CAM'&&(!Number.isFinite(durasi)||durasi<0||durasi>1440))throw new Error('Durasi off cam wajib berupa angka 0–1440 menit.');if(kode==='IZIN_SESI')throw new Error('Gunakan Catat izin agar waktu mulai dan kembali tercatat.');
-    const t=tabelIndex_('Catatan_Perilaku',['id_catatan','id_keikutsertaan','id_sesi','cakupan_kejadian','id_indikator','id_kehadiran','kunci_kejadian','waktu_kejadian','keterangan','bukti_pendukung','sumber_catatan','poin_diusulkan','poin_disahkan','status_validasi','created_at','updated_at','durasi_kejadian_menit','id_tugas']);
-    const hadir=tabelIndex_('Kehadiran',['id_kehadiran','id_sesi','id_keikutsertaan','waktu_datang','waktu_datang_terverifikasi']).records.filter(k=>txt(k.id_sesi)===idSesi&&txt(k.id_keikutsertaan)===idIkut);
+    const t=baca('Catatan_Perilaku',['id_catatan','id_keikutsertaan','id_sesi','cakupan_kejadian','id_indikator','id_kehadiran','kunci_kejadian','waktu_kejadian','keterangan','bukti_pendukung','sumber_catatan','poin_diusulkan','poin_disahkan','status_validasi','created_at','updated_at','durasi_kejadian_menit','id_tugas']);
+    const hadir=baca('Kehadiran',['id_kehadiran','id_sesi','id_keikutsertaan','waktu_datang','waktu_datang_terverifikasi']).records.filter(k=>txt(k.id_sesi)===idSesi&&txt(k.id_keikutsertaan)===idIkut);
     if(hadir.length>1)throw new Error('Kehadiran duplikat; periksa spreadsheet.');
     const kehadiran=hadir[0],manual=statusPresensiManual_(kehadiran);
     const datangEfektif=kehadiran&&(kehadiran.waktu_datang_terverifikasi||kehadiran.waktu_datang);

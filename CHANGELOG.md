@@ -1,6 +1,7 @@
 # Changelog
 
 ## Pemuatan saat menyimpan catatan perilaku
+- Gunakan hasil pemeriksaan integritas Sesi, Keikutsertaan, Kehadiran, dan Catatan_Perilaku untuk validasi sebelum menyimpan catatan. Verifikasi setelah penulisan tetap membaca baris aktual dari spreadsheet.
 - Gunakan kembali pembacaan Riwayat_Validasi sebelum penulisan. Pemeriksaan duplikat tugas menggunakan daftar sesi dan indikator yang telah dibaca.
 - Tambahkan waktu tunggu lock, pemeriksaan transaksi, baca data, audit, simpan, dan verifikasi pada log WAKTU.
 

@@ -120,6 +120,7 @@ function validasiIntegritasOperasionalJenjang_(opsi){
     for(const name of ['Sesi','Keikutsertaan','Kehadiran','Catatan_Perilaku','Log_Absensi']){
       const tabel=bacaMentahJenjang_(name);if(name==='Sesi')sumber.sesi=tabel;if(name==='Keikutsertaan')sumber.keikutsertaan=tabel;
       validasiTabelJenjang_(name,tabel,sumber);
+      if(opsi?.tabelTervalidasi?.has(name))opsi.tabelTervalidasi.set(name,tabel);
     }
   });}catch(e){hapusIntegritasLolos_();throw e;}
   catatIntegritasLolos_();
