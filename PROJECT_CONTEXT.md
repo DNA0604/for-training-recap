@@ -2,6 +2,13 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Pemuatan halaman Pengelolaan
+Pengelolaan menggunakan satu respons muatKelolaProgramIndex untuk daftar program, Jenjang, sesi, dan tautan navigasi, termasuk ketika dibuka dari tautan langsung. Ringkasan sepuluh peserta dan pemeriksaan transaksi tertunda dimulai setelah daftar utama tersedia. Pengajar Sesi mengambil direktori setelah dialog dibuka. Memilih kembali program yang masih aktif dari tabel membuka formulir sesi dengan data yang telah dimuat.
+
+Pemeriksaan struktur Jenjang dilakukan satu kali per daftar. Jeda dikelompokkan per sesi dan dibaca hanya saat ada sesi yang ditampilkan. Log WAKTU mencatat tahap baca program, sesi, Jenjang, jeda, dan ringkasan sesi. Log untuk dialog Pengajar Sesi mencatat pembacaan direktori, sesi, dan penugasan.
+
+Dalam simulasi 60 program, 500 peserta di Jenjang uji dengan empat sesi, daftar yang ditampilkan setara. Pembacaan nilai database utama dari permintaan yang berjalan otomatis turun dari 19 menjadi 12 saat membuka Pengelolaan dengan program terpilih. Pemeriksaan status migrasi di muatKelolaProgramIndex turun dari 68 menjadi 8. Hasil ini berasal dari simulasi lokal. Ganti Akses.gs, Code.gs, Evaluasi.gs, Jenjang.gs, dan Pengelolaan.html dari branch perf/pemuatan-pengelolaan.
+
 ## Pemuatan saat berpindah tab Monitoring
 Di branch perf/pindah-tab-monitoring, tab Monitoring memakai hasil yang sudah ditampilkan selama halaman terbuka. Kehadiran, Catatan Perilaku, dan Daftar Izin & Sakit mengikuti sesi aktif. Rekap Program dan Nilai Perilaku mengikuti program aktif. Tab dimuat saat pertama dibuka pada pilihan yang sesuai atau ketika hasil perlu diperbarui setelah perubahan melalui aplikasi. Tombol Muat Ulang Data mengambil ulang tab aktif. Tombol muat ulang pada masing-masing tab juga mengambil data baru dari server. Perpindahan biasa antartab mempertahankan tampilan dan tidak mengirim permintaan data ulang. Respons yang tiba setelah pilihan berubah tidak ditampilkan di sesi atau program lain. Ganti Index.html dari branch tersebut.
 

@@ -4098,15 +4098,33 @@ function nomorIdKelola_(records,kolom,prefix){let max=batasNomorIdHapus_(prefix)
 function muatKelolaProgramIndex(idProgram){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatKelolaProgramIndex');
   wajibPemilikIndex_();const ss=databasePelatihan_(),z=ss.getSpreadsheetTimeZone(),txt=v=>String(v==null?'':v).trim();
-  const programs=tabelIndex_('Program',['id_program','nama_program','kategori_pelatihan','jenjang','tanggal_mulai','tanggal_selesai','status_program']).records;
-  const sesi=tabelIndex_('Sesi',['id_sesi','id_program','nama_sesi','tanggal_sesi','jam_mulai','jam_selesai','status_jp']).records.filter(s=>txt(s.id_program)===txt(idProgram));
-  const jeda=tabelIndex_('Jeda_Sesi',['id_jeda','id_sesi','jam_mulai_jeda','jam_selesai_jeda']).records;
-  const fmtDate=v=>v instanceof Date?Utilities.formatDate(v,z,'yyyy-MM-dd'):txt(v),fmtTime=v=>v instanceof Date?Utilities.formatDate(v,z,'HH:mm'):txt(v);
-  const scopeJenjang=typeof konteksJenjang_==='function'?konteksJenjang_(idProgram,'',false):{aktif:false,daftar:[]};
-  return {sukses:true,struktur_jenjang:scopeJenjang.aktif,jenjang:scopeJenjang.daftar,program:programs.map(p=>({id:txt(p.id_program),nama:txt(p.nama_program),kategori:txt(p.kategori_pelatihan),jenjang:typeof namaJenjangProgram_==='function'?namaJenjangProgram_(p.id_program,p.jenjang):txt(p.jenjang),mulai:fmtDate(p.tanggal_mulai),selesai:fmtDate(p.tanggal_selesai),status:txt(p.status_program)})),sesi:sesi.map(s=>{
-    const breaks=jeda.filter(j=>txt(j.id_sesi)===txt(s.id_sesi));let menit=null,error='';
+  const programs=ukurTahap_('kelola_baca_program',()=>tabelIndex_('Program',['id_program','nama_program','kategori_pelatihan','jenjang','tanggal_mulai','tanggal_selesai','status_program']).records);
+  const programId=txt(idProgram);
+  const sesi=ukurTahap_('kelola_baca_sesi',()=>tabelIndex_('Sesi',['id_sesi','id_program','nama_sesi','tanggal_sesi','jam_mulai','jam_selesai','status_jp']).records.filter(s=>txt(s.id_program)===programId));
+  const tersediaJenjang=typeof bacaStrukturJenjang_==='function';
+  const struktur=ukurTahap_('kelola_jenjang',()=>tersediaJenjang?bacaStrukturJenjang_():{aktif:false,records:[]});
+  const jenjangPerProgram=new Map();
+  for(const r of struktur.records){
+    const j={id:txt(r.id_jenjang),nama:txt(r.nama_jenjang),id_program:txt(r.id_program)};
+    if(!jenjangPerProgram.has(j.id_program))jenjangPerProgram.set(j.id_program,[]);
+    jenjangPerProgram.get(j.id_program).push(j);
+  }
+  const jenjang=jenjangPerProgram.get(programId)||[],namaJenjang=new Map(jenjang.map(j=>[j.id,j.nama]));
+  const jedaPerSesi=new Map(sesi.map(s=>[txt(s.id_sesi),[]]));
+  if(jedaPerSesi.size)ukurTahap_('kelola_baca_jeda',()=>{
+    const jeda=tabelIndex_('Jeda_Sesi',['id_jeda','id_sesi','jam_mulai_jeda','jam_selesai_jeda']).records;
+    for(const j of jeda)jedaPerSesi.get(txt(j.id_sesi))?.push(j);
+  });
+  const fmtDate=v=>v instanceof Date?formatTanggalBacaan_(v,z,'yyyy-MM-dd'):txt(v),fmtTime=v=>v instanceof Date?formatTanggalBacaan_(v,z,'HH:mm'):txt(v);
+  const daftarProgram=programs.map(p=>({id:txt(p.id_program),nama:txt(p.nama_program),kategori:txt(p.kategori_pelatihan),
+    jenjang:struktur.aktif?(jenjangPerProgram.get(txt(p.id_program))||[]).map(j=>j.nama).join(', '):tersediaJenjang?String(p.jenjang||''):txt(p.jenjang),
+    mulai:fmtDate(p.tanggal_mulai),selesai:fmtDate(p.tanggal_selesai),status:txt(p.status_program)}));
+  const daftarSesi=ukurTahap_('kelola_ringkas_sesi',()=>sesi.map(s=>{
+    const breaks=jedaPerSesi.get(txt(s.id_sesi));let menit=null,error='';
     try{const a=waktuJadwalJP_(s.tanggal_sesi,s.jam_mulai,z),b=waktuJadwalJP_(s.tanggal_sesi,s.jam_selesai,z);if(b<=a)throw new Error('Waktu sesi tidak valid.');const ranges=breaks.map(j=>{const x=waktuJadwalJP_(s.tanggal_sesi,j.jam_mulai_jeda,z),y=waktuJadwalJP_(s.tanggal_sesi,j.jam_selesai_jeda,z);if(y<=x||x<a||y>b)throw new Error('Waktu jeda tidak valid.');return [x,y];});menit=(b-a-gabungRentangJP_(ranges).reduce((n,r)=>n+r[1]-r[0],0))/60000;}catch(e){error=e.message;}
-    return {id:txt(s.id_sesi),dibatalkan:txt(s.status_sesi)==='dibatalkan',id_jenjang:txt(s.id_jenjang),nama_jenjang:typeof konteksJenjang_==='function'?(scopeJenjang.daftar.find(j=>j.id===txt(s.id_jenjang))||{}).nama||'':'',nama:txt(s.nama_sesi),tanggal:fmtDate(s.tanggal_sesi),mulai:fmtTime(s.jam_mulai),selesai:fmtTime(s.jam_selesai),status_jp:txt(s.status_jp),durasi_efektif:menit,usulan_jp:menit==null?null:txt(s.status_jp)==='tidak_dihitung'?0:menit/45,jeda:breaks.map(j=>fmtTime(j.jam_mulai_jeda)+'–'+fmtTime(j.jam_selesai_jeda)).join(', '),masalah:error};}),zona_waktu:z};
+    return {id:txt(s.id_sesi),dibatalkan:txt(s.status_sesi)==='dibatalkan',id_jenjang:txt(s.id_jenjang),nama_jenjang:namaJenjang.get(txt(s.id_jenjang))||'',nama:txt(s.nama_sesi),tanggal:fmtDate(s.tanggal_sesi),mulai:fmtTime(s.jam_mulai),selesai:fmtTime(s.jam_selesai),status_jp:txt(s.status_jp),durasi_efektif:menit,usulan_jp:menit==null?null:txt(s.status_jp)==='tidak_dihitung'?0:menit/45,jeda:breaks.map(j=>fmtTime(j.jam_mulai_jeda)+'–'+fmtTime(j.jam_selesai_jeda)).join(', '),masalah:error};
+  }));
+  return {sukses:true,struktur_jenjang:struktur.aktif,jenjang,program:daftarProgram,sesi:daftarSesi,zona_waktu:z,navigasi:navigasiPelatihan_()};
 }
 /** Pemanggil memegang ScriptLock. Audit menjadi penanda retry dan transaksi tertunda. */
 function pembuatanKelola_(jenis,input,request,builder){

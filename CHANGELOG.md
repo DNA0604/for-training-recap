@@ -1,5 +1,9 @@
 # Changelog
 
+## Pemuatan halaman Pengelolaan
+- Gunakan satu permintaan untuk memuat daftar program, Jenjang, sesi, dan tautan. Mulai ringkasan peserta serta pemeriksaan transaksi setelah daftar utama tersedia. Muat direktori Pengajar Sesi saat dialog dibuka.
+- Gunakan satu pemeriksaan struktur Jenjang dan kelompokkan jeda berdasarkan sesi. Tambahkan rincian waktu GAS pada daftar Pengelolaan dan Pengajar Sesi.
+
 ## Pemuatan saat berpindah tab Monitoring
 - Pertahankan hasil yang sudah dimuat saat berpindah tab dalam sesi atau program yang sama. Tombol Muat Ulang Data memperbarui tab aktif.
 - Perbarui hasil terkait setelah pilihan sesi atau program berubah maupun setelah perubahan disimpan melalui Monitoring.

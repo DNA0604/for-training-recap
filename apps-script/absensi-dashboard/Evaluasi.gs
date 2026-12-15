@@ -77,7 +77,12 @@ function sesiPengajarAktif_(uid,sejakDaftarUlang){
 }
 function pengajarTerdaftar_(uid){const dir=direktoriAkses_(bukuAkses_()),u=dir.pengguna.records.find(r=>r.data.id_pengguna===uid);if(!u||!peranEfektifAkses_(dir,u.data).includes('pengajar')||u.data.status!=='aktif')throw Error('Pilih akun Pengajar aktif yang telah didaftarkan.');return u.data;}
 function muatKelolaPengajar_(){
- adminEvaluasi_();const cfg=konfigurasiEvaluasi_();const dir=direktoriAkses_(bukuAkses_());return {sukses:true,siap:!!cfg&&cfg.status==='SIAP',sesi:tabelIndex_('Sesi',['id_sesi','id_program','nama_sesi']).records.filter(s=>!sesiDibatalkan_(s)).map(s=>({id:teksAkses_(s.id_sesi),label:teksAkses_(s.nama_sesi)+' · '+teksAkses_(s.id_program)+' · '+teksAkses_(s.id_jenjang),id_program:teksAkses_(s.id_program),id_jenjang:teksAkses_(s.id_jenjang)})),pengajar:dir.pengguna.records.filter(r=>peranEfektifAkses_(dir,r.data).includes('pengajar')&&r.data.status==='aktif').map(r=>({id:r.data.id_pengguna,nama:r.data.nama,email:r.data.email_google})),penugasan:cfg&&cfg.status==='SIAP'?[...petaPengajarSesi_().values()]:[]};
+ adminEvaluasi_();const cfg=konfigurasiEvaluasi_(),siap=!!cfg&&cfg.status==='SIAP';
+ const dir=ukurTahap_('kelola_pengajar_direktori',()=>direktoriAkses_(bukuAkses_()));
+ const sesi=ukurTahap_('kelola_pengajar_sesi',()=>tabelIndex_('Sesi',['id_sesi','id_program','nama_sesi']).records.filter(s=>!sesiDibatalkan_(s)).map(s=>({id:teksAkses_(s.id_sesi),label:teksAkses_(s.nama_sesi)+' · '+teksAkses_(s.id_program)+' · '+teksAkses_(s.id_jenjang),id_program:teksAkses_(s.id_program),id_jenjang:teksAkses_(s.id_jenjang)})));
+ const pengajar=dir.pengguna.records.filter(r=>peranEfektifAkses_(dir,r.data).includes('pengajar')&&r.data.status==='aktif').map(r=>({id:r.data.id_pengguna,nama:r.data.nama,email:r.data.email_google}));
+ const penugasan=siap?ukurTahap_('kelola_pengajar_penugasan',()=>[...petaPengajarSesi_().values()]):[];
+ return {sukses:true,siap,sesi,pengajar,penugasan};
 }
 function tetapkanPengajarSesi_(d){
  adminEvaluasi_();d=d||{};const request=permintaanEvaluasi_(d.id_permintaan),lock=LockService.getScriptLock();lock.waitLock(30000);
@@ -315,7 +320,7 @@ async function evaluasiPengajar(){
    if(selectTeacher.value)pengajar.unshift({id_pengajar:selectTeacher.value,peran:'utama'});
    request={id_sesi:selectSession.value,pengajar,alasan:reason.value.trim(),versi:old?.versi||'',id_permintaan:crypto.randomUUID().replace(/-/g,'_')};
   }work=true;controls();info.textContent='Menyimpan pengajar sesi…';try{const r=await send('tetapkanPengajarSesi',[request]);if(!r.sukses){info.textContent=r.pesan;reason.disabled=false;reason.focus();return;}request=null;work=false;await refreshData();info.textContent=r.pesan;}catch(e){info.textContent=e.message;}finally{work=false;controls();}});
-  new MutationObserver(controls).observe(addSession,{attributes:true,attributeFilter:['disabled']});program.addEventListener('change',controls);await refreshData();
+  new MutationObserver(controls).observe(addSession,{attributes:true,attributeFilter:['disabled']});program.addEventListener('change',controls);controls();
  }
 }
 `};

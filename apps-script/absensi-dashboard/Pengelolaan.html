@@ -1258,31 +1258,23 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           el.append(o);
         });
       }
-      async function reloadPrograms(id = "") {
-        const r = await rpc("muatAwalIndex");
-        if (!r || !r.sukses) throw Error("Data program tidak tersedia.");
-        navigationBase = window.resolveDatabaseBase((r.navigasi && r.navigasi.url) || "");
-        allPrograms = r.data.program;
-        allSessions = r.data.sesi;
+      function setProgramChoices(programs, id) {
         options(
           $("program"),
           "Pilih program",
-          allPrograms.map((p) => ({
-            id: p.id_program,
+          programs.map((p) => ({
+            id: p.id,
             label:
-              p.nama_program +
+              p.nama +
               " · " +
-              p.kategori_pelatihan +
+              p.kategori +
               " · " +
               (p.jenjang || "tanpa jenjang") +
               " · " +
-              p.id_program,
+              p.id,
           })),
         );
-        $("program").value = allPrograms.some((p) => p.id_program === id)
-          ? id
-          : "";
-        controls();
+        $("program").value = programs.some((p) => p.id === id) ? id : "";
       }
       function requestIdKelola() {
         const a = new Uint32Array(4);
@@ -1292,10 +1284,9 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       let saving = false,
         importRun = null,
         navigationBase = "",
-        allPrograms = [],
-        allSessions = [],
         manageSeq = 0,
         manageLoading = false,
+        manageProgramId = null,
         managePrograms = [],
         manageSesi = [],
         programPayload = null,
@@ -1340,31 +1331,32 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           saving ||
           ($("checkScope").value === "program" && !$("program").value);
         const selected = Boolean($("program").value);
+        const sessionReady = selected && manageProgramId === $("program").value && !manageLoading && !saving;
         $("program").disabled = saving;
         $("refreshManage").disabled = manageLoading || saving;
         $("openNewProgram").disabled = saving;
-        $("openNewSession").disabled = !selected || manageLoading || saving;
+        $("openNewSession").disabled = !sessionReady;
         document.querySelectorAll("[data-close-creation]").forEach(b => b.disabled = saving);
         $("saveProgram").disabled = saving;
-        $("saveSession").disabled = !selected || manageLoading || saving;
+        $("saveSession").disabled = !sessionReady;
         $("addBreak").disabled = saving;
         $("recoverSessions").disabled = !selected || manageLoading || saving;
         $("refreshSummary").disabled = !selected || summaryLoading || saving;
         updateNavigation();
       }
-      async function loadParticipantSummary() {
-        const id = $("program").value,
-          seq = ++summarySeq;
+      function resetParticipantSummary() {
+        ++summarySeq;
         summaryLoading = false;
         $("summaryParticipantBody").replaceChildren();
-        $("summaryParticipantCount").textContent = id
-          ? "Memuat ringkasan peserta…"
-          : "Pilih program untuk melihat peserta.";
-        if (!id) {
-          controls();
-          return;
-        }
+        $("summaryParticipantCount").textContent = "Pilih program untuk melihat peserta.";
+      }
+      async function loadParticipantSummary() {
+        const id = $("program").value;
+        resetParticipantSummary();
+        if (!id) return;
+        const seq = summarySeq;
         summaryLoading = true;
+        $("summaryParticipantCount").textContent = "Memuat ringkasan peserta…";
         controls();
         try {
           const r = await rpc("muatRingkasanPesertaIndex", id);
@@ -1402,15 +1394,16 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           }
         }
       }
-      async function changeProgram() {
-        resetCheckData();
+      async function changeProgram(id = $("program").value, jenjang = "") {
+        resetCheckData(id);
         sessionPayload = null;
-        controls();
-        await Promise.allSettled([loadManage(), loadParticipantSummary()]);
+        resetParticipantSummary();
+        if (!await loadManage(id, jenjang)) return false;
+        if (!summaryLoading) void loadParticipantSummary();
+        return true;
       }
       async function refreshAfterEdit() {
-        resetCheckData();
-        await Promise.allSettled([loadManage(), loadParticipantSummary()]);
+        await changeProgram();
       }
       function initialPageParameters() {
         return new Promise(resolve => {
@@ -1425,38 +1418,35 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         message("Memeriksa akses dan memuat program…");
         const parameters = initialPageParameters();
         try {
-          await reloadPrograms();
+          const para = await parameters;
+          const id = typeof para.program === "string" ? para.program : "";
+          const jenjang = typeof para.jenjang === "string" ? para.jenjang : "";
+          if (!await changeProgram(id, jenjang)) return;
           $("app").classList.remove("hidden");
           $("blocked").classList.add("hidden");
-          const para = await parameters;
-          if (
-            para.program &&
-            allPrograms.some((r) => r.id_program === para.program)
-          )
-            $("program").value = para.program;
           message(
             "Kelola program dan sesi di sini. Pendaftaran peserta tersedia pada halaman Peserta Program.",
           );
-          await changeProgram();
-          if(para.jenjang&&[...$("sessionJenjang").options].some(o=>o.value===para.jenjang)){$("sessionJenjang").value=para.jenjang;updateNavigation();}
         } catch (e) {
           message(e.message || "Halaman gagal dimuat.", "error");
           $("blocked").classList.remove("hidden");
+        } finally {
+          void loadPendingDeletes();
         }
       }
       let checkingData = false,
         checkDataSeq = 0;
-      function resetCheckData() {
+      function resetCheckData(id = $("program").value) {
         ++checkDataSeq;
         checkingData = false;
         $("checkBody").replaceChildren();
         $("checkSummary").textContent =
-          $("checkScope").value === "program" && !$("program").value
+          $("checkScope").value === "program" && !id
             ? "Pilih program untuk memeriksa data."
             : "Program atau cakupan berubah. Klik Periksa Data untuk memperbarui hasil.";
         controls();
       }
-      $("checkScope").addEventListener("change", resetCheckData);
+      $("checkScope").addEventListener("change", () => resetCheckData());
       async function checkData() {
         if (checkingData || saving || importRun) return;
         const cakupan = $("checkScope").value,
@@ -1726,8 +1716,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           $("message").scrollIntoView({ block: "nearest", behavior: "smooth" });
           const selected = $("program").value;
           try {
-            await reloadPrograms(selected);
-            await refreshAfterEdit();
+            if (!await changeProgram(selected)) throw Error("Daftar belum tersedia.");
           } catch (refreshError) {
             message(
               r.pesan +
@@ -1766,7 +1755,6 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         try {
           const r = await rpc("pulihkanEditDataIndex");
           message(r.pesan, "success");
-          await reloadPrograms($("program").value);
           await refreshAfterEdit();
         } catch (e) {
           message(e.message || "Pemulihan gagal; periksa riwayat.", "error");
@@ -1776,16 +1764,13 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         }
       });
 
-      function resetManage() {
-        ++manageSeq;
-        manageLoading = false;
+      function resetManageSessions() {
+        manageProgramId = null;
         manageSesi = [];
         $("manageSessions").replaceChildren();
-        $("manageSelectedProgram").textContent =
-          "Pilih program untuk membuat atau melihat sesi.";
-        $("manageSessionEmpty").classList.remove("hidden");
-        sessionPayload = null;
-        controls();
+        $("jenjangList").replaceChildren();
+        $("openNewJenjang").disabled = true;
+        $("manageSelectedProgram").textContent = "Memuat sesi program…";
       }
       function fillSuggestion(id, values) {
         const box = $(id);
@@ -1873,23 +1858,28 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           sesi.append(tr);
         });
       }
-      async function loadManage() {
-        const id = $("program").value,
-          seq = ++manageSeq;
+      async function loadManage(requested = $("program").value, jenjang = "") {
+        const seq = ++manageSeq;
+        if (manageProgramId !== requested) resetManageSessions();
         manageLoading = true;
         controls();
         try {
-          const r = await rpc("muatKelolaProgramIndex", id);
-          if (seq !== manageSeq) return;
+          const r = await rpc("muatKelolaProgramIndex", requested);
+          if (seq !== manageSeq) return false;
           if (!r || !r.sukses) throw Error("Daftar tidak tersedia.");
           managePrograms = r.program;
+          navigationBase = window.resolveDatabaseBase(r.navigasi?.url || "");
+          setProgramChoices(managePrograms, requested);
+          const id = $("program").value;
+          manageProgramId = id;
+          if (!id) resetParticipantSummary();
           manageSesi = r.sesi;
           $("jenjangPanel").hidden=!r.struktur_jenjang;
           $("openNewJenjang").disabled=!id;
           $("jenjangList").replaceChildren();
           (r.jenjang||[]).forEach(j=>{const row=document.createElement('span');row.style.cssText='display:inline-flex;align-items:center;gap:8px;margin:8px 12px 0 0';const name=document.createElement('span');name.textContent=j.nama;row.append(name,editButton('Jenjang',j.id));$("jenjangList").append(row);});
           if(!(r.jenjang||[]).length)$("jenjangList").textContent='Pilih program untuk melihat Jenjang.';
-          const oldJenjang=$("sessionJenjang").value;
+          const oldJenjang=jenjang||$("sessionJenjang").value;
           $("sessionJenjangField").hidden=!r.struktur_jenjang;
           options($("sessionJenjang"),'Pilih Jenjang',(r.jenjang||[]).map(j=>({id:j.id,label:j.nama})));
           $("sessionJenjang").required=Boolean(r.struktur_jenjang);
@@ -1931,9 +1921,13 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             ...managePrograms.map((p) => p.jenjang),
           ]);
           renderManage();
+          return true;
         } catch (e) {
-          if (seq === manageSeq)
+          if (seq === manageSeq) {
             message(e.message || "Daftar gagal dimuat.", "error");
+            if ($("app").classList.contains("hidden")) $("blocked").classList.remove("hidden");
+          }
+          return false;
         } finally {
           if (seq === manageSeq) {
             manageLoading = false;
@@ -1964,7 +1958,9 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
           return;
         }
         try {
-          await refreshChoicesKelola(id);
+          if (manageProgramId !== id || $("program").value !== id) {
+            if (!await changeProgram(id)) return;
+          }
           openCreationDialog("newSessionDetails");
           $("sessionName").focus();
         } catch (e) {
@@ -2189,21 +2185,20 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         }
       }
       async function refreshChoicesKelola(id, idSesi = "") {
-        await reloadPrograms(id);
-        await changeProgram();
+        if (!await changeProgram(id)) return;
         if (idSesi)
           message(
             "Sesi baru sudah tersedia. Gunakan Buka kehadiran untuk menuju monitoring.",
             "success",
           );
       }
-      $("program").addEventListener("change", changeProgram);
+      $("program").addEventListener("change", () => changeProgram());
       $("refreshSummary").addEventListener("click", loadParticipantSummary);
       $("retryAccess").addEventListener("click", init);
       $("recoverSessions").addEventListener("click", recoverSessionsKelola);
-      $("refreshManage").addEventListener("click", loadManage);
+      $("refreshManage").addEventListener("click", () => loadManage());
       function openCreationDialog(id) {
-        if (saving || (id === "newSessionDetails" && (!$("program").value || manageLoading))) return;
+        if (saving || (id === "newSessionDetails" && $("openNewSession").disabled)) return;
         const modal = $(id);
         if (id === "newProgramDetails" && !programPayload) $("programFormMessage").textContent = "";
         if (id === "newSessionDetails" && !sessionPayload) $("sessionFormMessage").textContent = "";
@@ -2251,7 +2246,7 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       $("closeJenjang").addEventListener('click',()=>{if(!jenjangBusy)$("newJenjangDialog").close();});
       $("newJenjangDialog").addEventListener('cancel',e=>{if(jenjangBusy)e.preventDefault();});
       $("jenjangName").addEventListener('input',()=>{if(!jenjangBusy)jenjangPayload=null;});
-      $("jenjangForm").addEventListener('submit',async e=>{e.preventDefault();if(saving||jenjangBusy)return;jenjangPayload=jenjangPayload||{id_program:$("program").value,nama:$("jenjangName").value.trim(),id_permintaan:requestIdKelola()};jenjangBusy=true;$("saveJenjang").disabled=$("closeJenjang").disabled=$("jenjangName").disabled=true;$("jenjangMessage").textContent='Menyimpan Jenjang…';try{const r=await rpc('tambahJenjangProgramIndex',jenjangPayload);const id=jenjangPayload.id_program;jenjangPayload=null;$("jenjangForm").reset();$("newJenjangDialog").close();await reloadPrograms(id);await loadManage();message(r.pesan,'success');}catch(e){$("jenjangMessage").textContent=e.message||'Penyimpanan belum terkonfirmasi. Ulangi dengan data yang sama.';}finally{jenjangBusy=false;$("saveJenjang").disabled=$("closeJenjang").disabled=$("jenjangName").disabled=false;}});
+      $("jenjangForm").addEventListener('submit',async e=>{e.preventDefault();if(saving||jenjangBusy)return;jenjangPayload=jenjangPayload||{id_program:$("program").value,nama:$("jenjangName").value.trim(),id_permintaan:requestIdKelola()};jenjangBusy=true;$("saveJenjang").disabled=$("closeJenjang").disabled=$("jenjangName").disabled=true;$("jenjangMessage").textContent='Menyimpan Jenjang…';try{const r=await rpc('tambahJenjangProgramIndex',jenjangPayload);const id=jenjangPayload.id_program;jenjangPayload=null;$("jenjangForm").reset();$("newJenjangDialog").close();if(await loadManage(id))message(r.pesan,'success');}catch(e){$("jenjangMessage").textContent=e.message||'Penyimpanan belum terkonfirmasi. Ulangi dengan data yang sama.';}finally{jenjangBusy=false;$("saveJenjang").disabled=$("closeJenjang").disabled=$("jenjangName").disabled=false;}});
       let reportBusy=false, reportProgram='', reportSequence=0, reportURL='';
       function reportReady() {
         const p=managePrograms.find(p=>p.id===$("program").value);
@@ -2397,9 +2392,9 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       $('refreshDeleteRecovery').addEventListener('click',loadPendingDeletes);
       $('checkDeletePending').addEventListener('click',async()=>{if(saving||deleteConfirming)return;$('deleteDataDialog').close();await loadPendingDeletes();if(!$('deleteRecovery').hidden)$('deleteRecoveryTitle').focus();});
       async function refreshAfterDelete(selected){
-        sessionPayload=null;programPayload=null;await reloadPrograms(selected);await changeProgram();
+        sessionPayload=null;programPayload=null;
+        if (!await changeProgram(selected)) throw Error("Daftar belum tersedia.");
       }
-      loadPendingDeletes();
       init();
     </script>
   <script id="flat-dashboard-interactions">
