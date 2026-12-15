@@ -1,0 +1,26 @@
+{
+  "snapshot_date": "2026-12-14",
+  "timezone": "Asia/Jakarta",
+  "files": {
+    "Absensi.html": "496053b5dd8ca245d75c0db314d015e8e25d27ccf9a2d7b9f7e9416509280092",
+    "AdminQR.html": "d7d2624329bee14cc73eb3bbb5b447a9d39371ae73ae2083a94ae7774a726f43",
+    "Akses.gs": "7e7542c958253a978aa11859a9e182c2abc14b6fc5385c94cbe19d39292bcd5e",
+    "Beranda.html": "35d26eb54ac7812b05003922146d99bb7d7c6144904d9565e522c0278e60225f",
+    "Code.gs": "e8268dee696d9474bbd1ff67b44b07b75161330833bd0760257c6a296fe8267b",
+    "Evaluasi.gs": "1ed65faa0e60042aed34f7cba1a99005d12c66fc989a5eab3b89a113396195c9",
+    "Hapus.gs": "de898429d94a57af457e3ed7a918efc873b61be701bd1cbfb9b1b025cd6d78a5",
+    "Index.html": "b655116c35c4cb15c069db3ec1200bc3d025ecc875fe0bcbaf23c53428249977",
+    "Jenjang.gs": "4f95c4f4dc013d1c00904f0c144e8e0928f14236cd63e23eccb0fb7336ca2fa2",
+    "Laporan.gs": "11c422e6ee414f4e6b484044513cbcfac406d54e243f15b1a8298964a5f0b730",
+    "LaporanTampilan.gs": "c9a14814c27797f60013174b9be303d7b286b20eadc563c323c2ad8a760614f9",
+    "ManajemenAkses.html": "74c2462cbfcc61d147f13eca80f9ae53ba7a38ce1f56d5942b3f9967a865aead",
+    "NilaiAkhir.gs": "fb4c86f3ef3d9a0df5e1a3ed86d7dce126bf7694878b187251956e6bb5422486",
+    "Operasional.gs": "a5ce0f3915c24e920d48247c4ab1f9fbaaedbd92111cb864a640aeedc9ec2d71",
+    "PemetaanJenjang.gs": "8a68b67c199ff7fecf71e83eedeaa96d7bed42a06ea9dd4884dd7cd41bacd027",
+    "Pengelolaan.html": "5f9cb7e371b097106150ee58904c7d814d9b4a20f7d78d7930988fcffd55b0c5",
+    "Peserta.html": "6c37e527523e7417165c42125e72199b9b97482097e5735cb6637bf897952b3d",
+    "PratinjauJenjang.html": "d849c1678abaa32090161c3a72ee5f847eeb7dd329f787385cd922da3d297f67",
+    "PresensiManual.gs": "6c7dde07def6d4796273ad73562331f44e10b6b09462445a39124eb60cca3c81",
+    "Profil.html": "d2440f4084563e94791c651aaa15c6f040a0d0a2e2a526025d30663aaaa2c406"
+  }
+}
