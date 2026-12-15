@@ -5,7 +5,7 @@ from urllib.parse import urlparse,parse_qs
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[2];REPO=ROOT.parents[1]
 script="""import {rekapHarness,plain} from './apps-script/absensi-dashboard/tests/support/rekap-evaluasi-harness.mjs';const h=rekapHarness(),t=h.t;const f={html:{},roles:{},tokens:{},responses:{},storageKey:h.teacher.storage_key};for(const n of ['Index','Beranda','Pengelolaan','Peserta','Profil','ManajemenAkses'])f.html[n]=t.c.keluaranAplikasiPanitia_(n,n).content;for(const [role,user] of Object.entries({teacher:h.teacher,admin:h.admin})){f.roles[role]=t.c.muatSesiAplikasiPanitia(user.token);f.tokens[role]=user.token;const call=(n,...a)=>h.call(user,n,...a);f.responses[role]={muatAwalIndex:call('muatAwalIndex'),muatBerandaIndex:call('muatBerandaIndex'),muatKehadiranIndex:call('muatKehadiranIndex','SES001'),muatDaftarIzinIndex:call('muatDaftarIzinIndex','SES001'),muatCatatanPerilakuIndex:call('muatCatatanPerilakuIndex','SES001'),muatRekapJPProgramIndex:call('muatRekapJPProgramIndex','PRG001'),muatNilaiPerilakuProgramIndex:call('muatNilaiPerilakuProgramIndex','PRG001'),muatPesertaProgramIndex:call('muatPesertaProgramIndex','PRG001','',0),muatProfilPesertaIndex:call('muatProfilPesertaIndex',{id_peserta:'PST001'}),muatEvaluasiPesertaSesi:call('muatEvaluasiPesertaSesi','SES001')};}for(const [n,a] of [['muatKelolaProgramIndex',['PRG001']],['muatManajemenAksesPanitia',[]],['muatMasterPesertaHapusIndex',[]],['muatKelolaPengajar',[]]])f.responses.admin[n]=h.call(h.admin,n,...a);f.roles.staff=t.c.muatSesiAplikasiPanitia(h.staff.token);f.tokens.staff=h.staff.token;f.responses.staff={...f.responses.teacher,muatAwalIndex:h.call(h.staff,'muatAwalIndex'),muatKehadiranIndex:h.call(h.staff,'muatKehadiranIndex','SES001')};f.flow=t.startApp();f.saved=h.call(h.teacher,'simpanEvaluasiPesertaSesi',h.payload());f.after={teacher:h.call(h.teacher,'muatEvaluasiPesertaSesi','SES001'),admin:h.call(h.admin,'muatEvaluasiPesertaSesi','SES001')};f.instructorBefore=h.call(h.admin,'muatEvaluasiPengajarSesi','SES001');const iv=f.instructorBefore,ip={id_sesi:iv.id_sesi,id_pengajar:iv.id_pengajar,rubrik:iv.rubrik,versi_sumber:iv.versi_sumber,versi:'',skor:Object.fromEntries(iv.aspek.map(a=>[a.id,4])),catatan:'Materi jelas, diskusi terarah.',id_permintaan:'browser_instructor_rating_001'};f.instructorSaved=h.call(h.admin,'simpanEvaluasiPengajarSesi',ip);f.instructorAfter=h.call(h.admin,'muatEvaluasiPengajarSesi','SES001');h.call(h.admin,'simpanEvaluasiPengajarSesi',{...ip,versi:f.instructorAfter.penilaian.versi,id_permintaan:'browser_instructor_update_002',catatan:'Catatan evaluasi diperbarui'});f.instructorHistory=h.call(h.admin,'muatEvaluasiPengajarSesi','SES001');f.recapStatus=h.call(h.admin,'muatStatusRekapPenilaian');f.recap=h.run();f.recapAfter=h.call(h.admin,'muatStatusRekapPenilaian');f.html.Penyiapan=t.c.halamanPenyiapanEvaluasi_();f.setup={sukses:true,konfigurasi:{id:h.bookId,status:'SIAP',url:f.recap.url}};f.panitiaBefore=h.call(h.staff,'muatEvaluasiPanitiaSesi','SES001');const pv=f.panitiaBefore,pp={id_sesi:pv.id_sesi,rubrik:pv.rubrik,versi_sumber:pv.versi_sumber,id_permintaan:'browser_panitia_request_001',nilai:[{id_keikutsertaan:'KST001',versi:'',skor:{kedisiplinan:4,kerja_sama:4,prakarsa:4},catatan:'Inisiatif membantu kelompok'}]};f.panitiaSaved=h.call(h.staff,'simpanEvaluasiPanitiaSesi',pp);f.panitiaAfter=h.call(h.staff,'muatEvaluasiPanitiaSesi','SES001');h.call(h.admin,'simpanEvaluasiPanitiaSesi',{...pp,id_permintaan:'browser_panitia_update_002',nilai:[{...pp.nilai[0],versi:f.panitiaAfter.peserta[0].penilaian.versi,catatan:'<img src=x onerror=alert(1)> — perubahan Admin'}]});f.panitiaHistory=h.call(h.admin,'muatEvaluasiPanitiaSesi','SES001');f.panitiaRecap=h.run();process.stdout.write(JSON.stringify(plain(f)));"""
-f=json.loads(subprocess.check_output(['node','--input-type=module','-e',script],cwd=REPO,text=True))
+f=json.loads(subprocess.check_output(['node','--input-type=module','-e',script],cwd=REPO,text=True).splitlines()[-1])
 MOCK=r'''
 window.__f=FIXTURE;window.__role='teacher';window.__calls=[];window.__graded=false;window.__failSave=false;window.__expired=false;window.__bulk=false;window.__recapDone=false;window.__recapFail=false;window.__raterSaved=false;window.__raterLost=false;window.__saveCount=0;window.__loseSecond=false;
 function response(name,arg){const f=window.__f,role=window.__role;if(name==='muatSesiAplikasiPanitia')return f.roles[role];if(name==='mulaiLoginAplikasiPanitia')return f.flow;if(name==='keluarAplikasiPanitia')return {sukses:true};if(name==='muatPenyiapanEvaluasi')return f.setup;if(name==='muatStatusRekapPenilaianSpreadsheet')return window.__recapDone?f.recapAfter:f.recapStatus;if(name==='perbaruiRekapPenilaianSpreadsheet'){window.__recapDone=true;return f.recap;}if(name==='panggilBacaanDashboardPanitia'){if(window.__expired||arg.token!==f.tokens[role])throw Error('SESI_BERAKHIR');return {sukses:true,hasil:arg.permintaan.map(p=>{try{return {sukses:true,data:response('panggilAplikasiPanitia',{token:arg.token,nama:p.nama,args:p.args})};}catch(e){return {sukses:false,pesan:e.message};}})};}if(name!=='panggilAplikasiPanitia')throw Error('Unexpected native '+name);const n=arg.nama,a=arg.args;if(window.__expired||arg.token!==f.tokens[role])throw Error('SESI_BERAKHIR');
@@ -17,7 +17,19 @@ function response(name,arg){const f=window.__f,role=window.__role;if(name==='mua
  if(n==='perbaruiRekapPenilaian'){if(window.__recapFail){window.__recapFail=false;throw Error('Pembaruan rekap terputus');}window.__recapDone=true;return f.recap;}
  if(n==='muatEvaluasiPesertaSesi')return window.__graded?f.after[role]:f.responses[role][n];
  if(n==='simpanEvaluasiPesertaSesi'){if(window.__failSave)throw Error('Respons terputus');window.__saveCount++;if(window.__bulk){if(!window.__graded)f.after.teacher=JSON.parse(JSON.stringify(f.responses.teacher.muatEvaluasiPesertaSesi));for(const item of a[0].nilai){const p=f.after.teacher.peserta.find(p=>p.id_keikutsertaan===item.id_keikutsertaan);p.penilaian={skor:item.skor,catatan:item.catatan,versi:a[0].id_permintaan,versi_sumber:a[0].versi_sumber,waktu:new Date().toISOString()};}}window.__graded=true;if(window.__bulk&&window.__loseSecond&&window.__saveCount===2)throw Error('Respons paket kedua terputus');return f.saved;}
- if(n==='tetapkanPengajarSesi'){const d=a[0],r=f.responses.admin.muatKelolaPengajar.penugasan.find(x=>x.id_sesi===d.id_sesi);r.id_pengajar=d.id_pengajar;r.status=d.id_pengajar?'aktif':'nonaktif';return {sukses:true,pesan:'Penugasan tersimpan.'};}
+ if(n==='muatKelolaPengajar'){
+  const data=f.responses.admin.muatKelolaPengajar,program=a[0],sesi=data.sesi.filter(s=>!program||s.id_program===program);
+  return {...data,sesi,penugasan:data.penugasan.filter(p=>sesi.some(s=>s.id===p.id_sesi))};
+ }
+ if(n==='tetapkanPengajarSesi'){
+  const d=a[0],data=f.responses.admin.muatKelolaPengajar,old=data.penugasan.find(x=>x.id_sesi===d.id_sesi);
+  if((old?.versi||'')!==d.versi)throw Error('Penugasan berubah');
+  const pengajar=d.pengajar.map(t=>({...t,nama_pengajar:data.pengajar.find(p=>p.id===t.id_pengajar).nama}));
+  const primary=pengajar.find(t=>t.peran==='utama');
+  const penugasan={id_sesi:d.id_sesi,pengajar,id_pengajar:primary?.id_pengajar||'',nama_pengajar:primary?.nama_pengajar||'',status:primary?'aktif':'nonaktif',versi:d.id_permintaan};
+  data.penugasan=data.penugasan.filter(p=>p.id_sesi!==d.id_sesi).concat(penugasan);
+  return {sukses:true,pesan:'Penugasan tersimpan.',penugasan};
+ }
  if(n==='muatDaftarVerifikasiSesiPanitia'||n==='muatPengajuanKoreksiPanitia')return {sukses:true,pengajuan:[]};
  if(n==='muatPenghapusanTertundaIndex')return {sukses:true,transaksi:[],transaksi_lain:[]};
  const r=f.responses[role][n];if(r)return JSON.parse(JSON.stringify(r));throw Error('Unexpected '+n);
@@ -97,7 +109,49 @@ with sync_playwright() as p:
  unassigned,ue=open_page(role='admin',init="Object.assign(window.__f.instructorBefore,{id_pengajar:'',nama_pengajar:'Belum ditetapkan',boleh_menilai:false});");choose_eval(unassigned,'#openEvaluasiPengajarAdmin');expect(unassigned.locator('#saveEvaluasiPengajarAdmin')).to_be_disabled();expect(unassigned.locator('#evaluasiPengajarAdminStatus')).to_contain_text('Tetapkan Pengajar Sesi');assert not ue,ue
  owner,oe=open_page('Penyiapan',role='admin');expect(owner.locator('#refreshRecap')).to_be_enabled();expect(owner.locator('#recapStatus')).to_contain_text('BELUM_DIBUAT');owner.locator('#refreshRecap').click();expect(owner.locator('#recapStatus')).to_contain_text('Rekap seluruh program selesai');assert not oe,oe
  for width in [1440,390]:
-  manage,me=open_page('Pengelolaan',role='admin',width=width);expect(manage.locator('#openPengajarSesi')).to_be_enabled();expect(manage.locator('#kelolaPengajarSesi')).not_to_be_visible();assert manage.locator('#openPengajarSesi').evaluate("e=>e.nextElementSibling.id==='openNewSession'");expect(manage.locator('#sessionTeacher option')).to_have_count(3);manage.locator('#openPengajarSesi').click();expect(manage.locator('#kelolaPengajarSesi')).to_be_visible();assert manage.locator('#kelolaPengajarSesi').evaluate('e=>e.getBoundingClientRect().height<600');expect(manage.locator('#pengajarSesiTarget option')).to_have_count(4);assert manage.locator('#pengajarSesiTarget option[value="SES003"]').count()==1;assert manage.locator('#pengajarSesiTarget option[value="SES002"]').count()==0;manage.locator('#pengajarSesiTarget').select_option('SES001');expect(manage.locator('#pengajarSesiUser')).to_have_value(f['after']['admin']['id_pengajar']);assert manage.locator('#pengajarSesiReason').count()==0;manage.locator('#pengajarSesiUser').select_option('');manage.locator('#savePengajarSesi').click();expect(manage.locator('#pengajarSesiInfo')).to_have_text('Penugasan tersimpan.');assert manage.evaluate("window.__calls.some(c=>c.arg?.nama==='tetapkanPengajarSesi'&&!('alasan' in c.arg.args[0]))");assert manage.evaluate('document.documentElement.scrollWidth<=innerWidth');manage.screenshot(path=str(out/('Pengajar-Sesi-'+str(width)+'.png')));manage.locator('#closePengajarSesi').click();expect(manage.locator('#kelolaPengajarSesi')).not_to_be_visible();assert not me,me
+  extra_teachers="window.__f.responses.admin.muatKelolaPengajar.pengajar.push(...Array.from({length:5},(_,i)=>({id:'GURU-TAMBAHAN-'+i,nama:'Pengajar Tambahan '+i,email:'pengajar'+i+'@test.invalid'})));"
+  manage,me=open_page('Pengelolaan',role='admin',width=width,init=extra_teachers)
+  expect(manage.locator('#openPengajarSesi')).to_be_enabled()
+  expect(manage.locator('#kelolaPengajarSesi')).not_to_be_visible()
+  assert manage.locator('#openPengajarSesi').evaluate("e=>e.nextElementSibling.id==='openNewSession'")
+  assert manage.evaluate("window.__calls.filter(c=>c.arg?.nama==='muatKelolaPengajar').length")==0
+  manage.locator('#openPengajarSesi').click()
+  expect(manage.locator('#pengajarSesiTarget option[value=SES001]')).to_have_count(1)
+  assert manage.locator('#pengajarSesiTarget option[value=SES002]').count()==0
+  assert manage.evaluate("window.__calls.find(c=>c.arg?.nama==='muatKelolaPengajar').arg.args")==['PRG001']
+  manage.locator('#pengajarSesiTarget').select_option('SES001')
+  teacher=manage.locator('#pengajarSesiUser')
+  primary=teacher.input_value()
+  assert primary==f['after']['admin']['id_pengajar']
+  picker=manage.locator('#pilihPengajarPendamping')
+  expect(picker.locator('summary')).to_contain_text('0 dari 5 dipilih')
+  expect(picker.locator('input').first).not_to_be_visible()
+  picker.locator('summary').click()
+  expect(picker.locator('input[value="'+primary+'"]')).to_be_disabled()
+  for i in range(5):
+   picker.locator('input[value=GURU-TAMBAHAN-'+str(i)+']').check()
+  expect(picker.locator('summary')).to_contain_text('5 dari 5 dipilih')
+  expect(picker.locator('input:enabled')).to_have_count(5)
+  teacher.select_option('GURU-TAMBAHAN-0')
+  expect(picker.locator('input[value=GURU-TAMBAHAN-0]')).not_to_be_checked()
+  expect(picker.locator('input[value=GURU-TAMBAHAN-0]')).to_be_disabled()
+  teacher.select_option('')
+  manage.locator('#savePengajarSesi').click()
+  assert teacher.evaluate('el=>!el.validity.valid')
+  assert not manage.evaluate("window.__calls.some(c=>c.arg?.nama==='tetapkanPengajarSesi')")
+  teacher.select_option(primary)
+  expect(picker.locator('summary')).to_contain_text('4 dari 5 dipilih')
+  manage.locator('#savePengajarSesi').click()
+  expect(manage.locator('#pengajarSesiInfo')).to_have_text('Penugasan tersimpan.')
+  expect(picker.locator('summary')).to_contain_text('4 dari 5 dipilih')
+  assert manage.evaluate("window.__calls.filter(c=>c.arg?.nama==='muatKelolaPengajar').length")==1
+  saved=manage.evaluate("window.__calls.find(c=>c.arg?.nama==='tetapkanPengajarSesi').arg.args[0]")
+  assert saved['pengajar']==[{'id_pengajar':primary,'peran':'utama'}]+[{'id_pengajar':'GURU-TAMBAHAN-'+str(i),'peran':'pendamping'} for i in range(1,5)]
+  picker.locator('summary').click()
+  for i in range(1,5):expect(picker.locator('input[value=GURU-TAMBAHAN-'+str(i)+']')).to_be_checked()
+  manage.screenshot(path=str(out/('Pengajar-Sesi-'+str(width)+'.png')))
+  assert manage.evaluate('document.documentElement.scrollWidth<=innerWidth')
+  manage.locator('#closePengajarSesi').click();expect(manage.locator('#kelolaPengajarSesi')).not_to_be_visible();assert not me,me
  staff,se=open_page(role='staff');expect(staff.locator('#summaryTeacher')).to_have_text('Pengajar Satu');assert staff.locator('#openEvaluasiPeserta').count()==0;assert staff.locator('#openEvaluasiPengajarAdmin').count()==0;assert not se,se
  access,ace=open_page('ManajemenAkses',role='admin');expect(access.locator('#userRole option[value="pengajar"]')).to_have_text('Pengajar');assert not ace,ace
  blocked,be=open_page('Pengelolaan');expect(blocked.locator('#panitiaAuth')).to_be_visible();expect(blocked.locator('#panitiaAuthMessage')).to_contain_text('Admin');assert not blocked.evaluate("window.__calls.some(c=>c.name==='panggilAplikasiPanitia')");assert not be,be

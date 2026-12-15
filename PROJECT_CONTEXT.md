@@ -2,6 +2,11 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Pemilihan Pendamping di Pengajar Sesi
+Dialog Pengajar Sesi menggunakan satu daftar centang yang dapat dilipat untuk memilih hingga lima Pendamping. Pilihan lama tampil saat sesi dibuka, dan akun yang dipilih sebagai Pengajar Utama tidak dapat dipilih juga sebagai Pendamping. Modal memuat sesi dan penugasan hanya untuk program yang dipilih.
+
+Saat menyimpan, pemeriksaan akun pengajar memakai satu pembacaan direktori di dalam lock. Pembacaan jurnal sebelum menulis dipakai kembali untuk memeriksa kapasitas; tanda terima disimpan dan diverifikasi dengan pembacaan langsung. Respons membawa versi penugasan yang sudah terverifikasi sehingga dialog tidak perlu meminta daftar ulang setelah simpan. Pengulangan ID permintaan yang sama mengembalikan versi terbaru sesi dan tidak menggandakan penugasan. Simulasi satu Pengajar Utama dan lima Pendamping mencatat pembacaan direktori 8 menjadi 3, pembacaan jurnal 3 menjadi 2, dan pembukaan file evaluasi 4 menjadi 1. Durasi GAS belum diukur. Ganti Evaluasi.gs dari branch perf/pengajar-sesi-pendamping.
+
 ## Pemuatan halaman Pengelolaan
 Pengelolaan menggunakan satu respons muatKelolaProgramIndex untuk daftar program, Jenjang, sesi, dan tautan navigasi, termasuk ketika dibuka dari tautan langsung. Ringkasan sepuluh peserta dan pemeriksaan transaksi tertunda dimulai setelah daftar utama tersedia. Pengajar Sesi mengambil direktori setelah dialog dibuka. Memilih kembali program yang masih aktif dari tabel membuka formulir sesi dengan data yang telah dimuat.
 

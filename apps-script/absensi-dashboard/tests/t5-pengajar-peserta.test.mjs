@@ -20,8 +20,9 @@ test('T5 supports legacy assignments and only saves an overlapping whole roster 
   assert.ok(warning.benturan.length);
   assert.equal(h.evalBook.records('Pengajar_Sesi').length,3);
   const approved={...d,alasan:'Jadwal dipantau oleh penyelenggara.'};
-  call(admin,'tetapkanPengajarSesi',approved);
-  call(admin,'tetapkanPengajarSesi',approved);
+  const saved=call(admin,'tetapkanPengajarSesi',approved);
+  assert.deepEqual(saved.penugasan,call(admin,'muatKelolaPengajar','PRG001').penugasan.find(a=>a.id_sesi==='SES001'));
+  assert.deepEqual(call(admin,'tetapkanPengajarSesi',approved).penugasan,saved.penugasan);
   assert.equal(h.evalBook.records('Pengajar_Sesi').length,4);
   const view=call(teacher2,'muatEvaluasiPesertaSesi','SES001');
   assert.equal(view.id_pengajar,guru2.id);
@@ -30,6 +31,22 @@ test('T5 supports legacy assignments and only saves an overlapping whole roster 
   const result=call(teacher2,'simpanEvaluasiPesertaSesi',{...payload,versi_sumber:view.versi_sumber});
   assert.equal(result.sukses,true);
   assert.equal(call(admin,'muatEvaluasiPesertaSesi','SES001').riwayat[0].id_pengajar,guru2.id);
+});
+
+test('Pengajar Sesi loads a program at a time and replays the current verified assignment',()=>{
+  const h=pengajarHarness(),{admin,call,guru,guru2}=h;
+  const full=call(admin,'muatKelolaPengajar'),scoped=call(admin,'muatKelolaPengajar','PRG001');
+  assert.deepEqual(scoped.sesi,full.sesi.filter(s=>s.id_program==='PRG001'));
+  assert.deepEqual(scoped.penugasan,full.penugasan.filter(a=>scoped.sesi.some(s=>s.id===a.id_sesi)));
+  assert.deepEqual(scoped.pengajar,full.pengajar);
+  const original=scoped.penugasan.find(a=>a.id_sesi==='SES001');
+  const d={id_sesi:'SES001',versi:original.versi,id_permintaan:'pengajar_retry_roster_01',alasan:'Alasan jadwal',
+    pengajar:[{id_pengajar:guru.id,peran:'utama'},{id_pengajar:guru2.id,peran:'pendamping'}]};
+  const first=call(admin,'tetapkanPengajarSesi',d).penugasan;
+  const cleared=call(admin,'tetapkanPengajarSesi',{...d,versi:first.versi,id_permintaan:'pengajar_retry_roster_02',pengajar:[]}).penugasan;
+  assert.equal(cleared.status,'nonaktif');
+  assert.deepEqual(cleared.pengajar,[]);
+  assert.deepEqual(call(admin,'tetapkanPengajarSesi',d).penugasan,cleared);
 });
 
 test('T5 optional NIP, email matching and duplicate confirmation respect staff Jenjang scope',()=>{

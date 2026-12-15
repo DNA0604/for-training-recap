@@ -1,5 +1,9 @@
 # Changelog
 
+## Pemilihan Pendamping di Pengajar Sesi
+- Ganti lima dropdown dengan satu daftar centang. Pertahankan batas lima Pendamping dan larang peran ganda pada sesi yang sama.
+- Muat sesi dan penugasan untuk program terpilih. Periksa akun pengajar bersama dalam satu pembacaan direktori, lalu gunakan hasil simpan terverifikasi untuk memperbarui dialog.
+
 ## Pemuatan halaman Pengelolaan
 - Gunakan satu permintaan untuk memuat daftar program, Jenjang, sesi, dan tautan. Mulai ringkasan peserta serta pemeriksaan transaksi setelah daftar utama tersedia. Muat direktori Pengajar Sesi saat dialog dibuka.
 - Gunakan satu pemeriksaan struktur Jenjang dan kelompokkan jeda berdasarkan sesi. Tambahkan rincian waktu GAS pada daftar Pengelolaan dan Pengajar Sesi.
