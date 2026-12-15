@@ -1,5 +1,10 @@
 # Changelog
 
+## Pemangkasan pembacaan Beranda
+
+- Periksa struktur Jenjang sekali dan kelompokkan namanya menurut program.
+- Catat waktu pembacaan setiap sumber Beranda agar durasi pemuatan dapat dibandingkan di GAS.
+
 ## Pemuatan lanjutan Peserta Program
 
 - Muat pilihan Program dan Jenjang tanpa membaca isi Sesi dan Keikutsertaan.

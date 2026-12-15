@@ -6,6 +6,9 @@ test('each gateway call logs one timing line with the RPC name and no token, arg
   const x=siap(),{staff,call,baris}=x;call(staff,'muatBerandaIndex');
   const w=x.waktu();assert.equal(w.length,1);assert.equal(w[0].rpc,'muatBerandaIndex');assert.equal(w[0].status,'ok');
   assert.ok(Number.isFinite(w[0].total_ms)&&Number.isFinite(w[0].auth_ms)&&w[0].total_ms>=w[0].auth_ms&&w[0].auth_ms>=0);
+  for(const stage of ['zona_waktu','baca_program','jenjang','baca_peserta','baca_keikutsertaan','baca_sesi','baca_kehadiran','baca_catatan','ringkas','navigasi']){
+    assert.ok(Number.isFinite(w[0].tahap['beranda_'+stage]),stage);
+  }
   const teks=baris.join('\n');assert.ok(!teks.includes(staff.token));assert.ok(!/PST00|Peserta A|19900101/.test(teks));
 });
 test('a failing call is logged with status galat and the same error is thrown',()=>{

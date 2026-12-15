@@ -2,6 +2,11 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Pemangkasan pembacaan Beranda
+Log operasional sebelum perubahan mencatat muatBerandaIndex total 2.499 ms, otorisasi 296 ms, dan eksekusi 2.203 ms. Beranda memeriksa struktur Jenjang sekali untuk menyusun nama Jenjang seluruh program. Pembacaan dan validasi data tetap langsung dalam setiap permintaan. Log WAKTU kini juga mencatat pembacaan Program, Peserta, Keikutsertaan, Sesi dan Jenjang, serta zona waktu dan navigasi.
+
+Simulasi 60 program dan 500 peserta pada program uji dengan empat sesi menghasilkan ringkasan yang sama untuk Admin, Petugas Kelas, dan Pengajar. Pemeriksaan status migrasi turun dari 72 menjadi 13 untuk Admin dan dari 73 menjadi 14 untuk Petugas Kelas dan Pengajar. Pembacaan rentang spreadsheet utama tetap 7 untuk Admin dan Petugas Kelas, serta 8 untuk Pengajar. Durasi GAS belum diukur. Ganti Code.gs dari branch perf/pemangkasan-pembacaan-beranda.
+
 ## Pemuatan lanjutan Peserta Program
 Mode peserta pada muatAwalIndex hanya memuat pilihan Program dan Jenjang. Sesi dan Keikutsertaan dibaca sebatas header untuk memeriksa struktur. Daftar peserta tetap dibaca dari sumber saat program, Jenjang, pencarian, atau halaman pertama kali dibuka. Maksimal 20 hasil yang sudah berhasil dimuat disimpan di memori halaman menurut kombinasi pilihan tersebut. Muat Ulang dan pemuatan setelah perubahan data membersihkan hasil tersimpan. Pemeriksaan transaksi tertunda Admin dimulai setelah pemuatan utama selesai dan memakai ulang pembacaan hanya di dalam satu permintaan.
 

@@ -5,6 +5,30 @@ for(const size of [22,100])test(`read-only scalar reuse preserves all seven Admi
  for(const [name,rpc,...args] of loadingScenarios){spy.reset();const result=h.call(h.admin,rpc,...args),after=spy.snapshot();c.nilaiHitungBacaan_=(key,read)=>read();spy.reset();const expected=h.call(h.admin,rpc,...args),before=spy.snapshot();c.nilaiHitungBacaan_=optimized;assert.deepEqual(result,expected,name);if(name==='recap'||name==='home')assert.ok(after.formatDate<before.formatDate/2,JSON.stringify({name,before,after}));for(const [k,n] of Object.entries(before))if(k.includes('/get'))assert.ok((after[k]||0)<=n,'source reads increased '+k);assert.equal(c.bacaanPermintaanAkses_,null);}
  assert.equal(h.row().nilai,84);
 });
+test('Beranda resolves program Jenjang once and still reads changed labels at the next request',()=>{
+ const h=loadingHarness(),c=h.t.c,read=c.bacaStrukturJenjang_,spy=instrumentLoading(h);
+ let checks=0;
+ c.bacaStrukturJenjang_=(...args)=>{checks++;return read(...args);};
+ for(let i=0;i<20;i++){
+  h.append('Program',{id_program:'BERANDA-'+i,nama_program:'Program Uji '+i,jenjang:'Lama'});
+  h.append('Jenjang',{id_jenjang:'BERANDA-JEN-'+i,id_program:'BERANDA-'+i,nama_jenjang:'Jenjang '+i});
+ }
+ spy.reset();
+ const before=h.call(h.admin,'muatBerandaIndex');
+ assert.equal(checks,1);
+ assert.equal(spy.snapshot()['main/Kehadiran/getValues'],1);
+ assert.equal(spy.snapshot()['main/Catatan_Perilaku/getValues'],1);
+ assert.equal(before.program.find(p=>p.id==='BERANDA-1').jenjang,'Jenjang 1');
+
+ h.t.h.patch('Jenjang','BERANDA-JEN-1','id_jenjang',{nama_jenjang:'Nama Terbaru'});
+ const after=h.call(h.admin,'muatBerandaIndex');
+ assert.equal(checks,2);
+ assert.equal(after.program.find(p=>p.id==='BERANDA-1').jenjang,'Nama Terbaru');
+ const staff=h.call(h.staff,'muatBerandaIndex');
+ const teacher=h.call(h.teacher,'muatBerandaIndex');
+ for(const scoped of [staff,teacher])assert.ok(scoped.program.every(p=>!p.id.startsWith('BERANDA-')));
+ assert.ok(teacher.ringkasan.sesi<staff.ringkasan.sesi);
+});
 test('date parsing and formatting are keyed by exact epoch/time zone/format, return independent Dates, and do not cache failures',()=>{
  const h=loadingHarness(),c=h.t.c,spy=instrumentLoading(h);spy.reset();c.denganBacaanPermintaan_(true,()=>{
   const a=c.parseWaktuAbsensiManual_('2026-10-20 08:00','Asia/Jakarta'),time=a.getTime();a.setFullYear(1999);assert.equal(c.parseWaktuAbsensiManual_('2026-10-20 08:00:00','Asia/Jakarta').getTime(),time);assert.equal(spy.snapshot().parseDate,1);assert.notEqual(c.parseWaktuAbsensiManual_('2026-10-20 08:00','UTC').getTime(),time);

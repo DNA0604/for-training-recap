@@ -4909,17 +4909,31 @@ function muatDaftarIzinIndex(idSesi){
 function muatBerandaIndex() {
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatBerandaIndex');
   wajibPemilikIndex_();
-  const zona = databasePelatihan_().getSpreadsheetTimeZone();
+  const zona = ukurTahap_('beranda_zona_waktu',()=>databasePelatihan_().getSpreadsheetTimeZone());
+  const program = ukurTahap_('beranda_baca_program',()=>tabelIndex_('Program',
+    ['id_program','nama_program','kategori_pelatihan','jenjang','tanggal_mulai','tanggal_selesai','status_program']).records);
+  const daftarProgram = ukurTahap_('beranda_jenjang',()=>{
+    if(!program.length||typeof bacaStrukturJenjang_!=='function')return program;
+    const struktur=bacaStrukturJenjang_();
+    if(!struktur.aktif)return program.map(p=>({...p,jenjang:String(p.jenjang||'')}));
+    const txt=v=>String(v==null?'':v).trim(),namaPerProgram=new Map();
+    for(const row of struktur.records){
+      const id=txt(row.id_program);
+      if(!namaPerProgram.has(id))namaPerProgram.set(id,[]);
+      namaPerProgram.get(id).push(txt(row.nama_jenjang));
+    }
+    return program.map(p=>({...p,jenjang:(namaPerProgram.get(txt(p.id_program))||[]).join(', ')}));
+  });
   const data = {
-    program: tabelIndex_('Program', ['id_program','nama_program','kategori_pelatihan','jenjang','tanggal_mulai','tanggal_selesai','status_program']).records.map(p=>Object.assign({},p,{jenjang:typeof namaJenjangProgram_==='function'?namaJenjangProgram_(p.id_program,p.jenjang):p.jenjang})),
-    peserta: tabelIndex_('Peserta', ['id_peserta']).records,
-    ikut: tabelIndex_('Keikutsertaan', ['id_keikutsertaan','id_program','id_peserta','status_keikutsertaan']).records,
-    sesi: tabelIndex_('Sesi', ['id_sesi','id_program','nama_sesi','tanggal_sesi','jam_mulai','jam_selesai']).records,
+    program: daftarProgram,
+    peserta: ukurTahap_('beranda_baca_peserta',()=>tabelIndex_('Peserta', ['id_peserta']).records),
+    ikut: ukurTahap_('beranda_baca_keikutsertaan',()=>tabelIndex_('Keikutsertaan', ['id_keikutsertaan','id_program','id_peserta','status_keikutsertaan']).records),
+    sesi: ukurTahap_('beranda_baca_sesi',()=>tabelIndex_('Sesi', ['id_sesi','id_program','nama_sesi','tanggal_sesi','jam_mulai','jam_selesai']).records),
     hadir: ukurTahap_('beranda_baca_kehadiran',()=>tabelIndex_('Kehadiran', ['id_kehadiran','id_sesi','id_keikutsertaan','waktu_datang','waktu_pulang','waktu_datang_terverifikasi','waktu_pulang_terverifikasi']).records),
     catatan: ukurTahap_('beranda_baca_catatan',()=>tabelIndex_('Catatan_Perilaku', ['id_catatan','id_keikutsertaan','id_sesi','status_validasi']).records)
   };
   const result = ukurTahap_('beranda_ringkas',()=>ringkasBeranda_(typeof saringBerandaPanitia_==='function'?saringBerandaPanitia_(data):data, Date.now(), zona));
-  result.navigasi = navigasiPelatihan_();
+  result.navigasi = ukurTahap_('beranda_navigasi',navigasiPelatihan_);
   return result;
 }
 
