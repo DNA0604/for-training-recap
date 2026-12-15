@@ -2,6 +2,11 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Pemuatan lanjutan Peserta Program
+Mode peserta pada muatAwalIndex hanya memuat pilihan Program dan Jenjang. Sesi dan Keikutsertaan dibaca sebatas header untuk memeriksa struktur. Daftar peserta tetap dibaca dari sumber saat program, Jenjang, pencarian, atau halaman pertama kali dibuka. Maksimal 20 hasil yang sudah berhasil dimuat disimpan di memori halaman menurut kombinasi pilihan tersebut. Muat Ulang dan pemuatan setelah perubahan data membersihkan hasil tersimpan. Pemeriksaan transaksi tertunda Admin dimulai setelah pemuatan utama selesai dan memakai ulang pembacaan hanya di dalam satu permintaan.
+
+Simulasi lokal pada 60 program, 500 peserta dalam Jenjang uji dengan empat sesi, dan 2.000 baris riwayat selesai mencatat penurunan pemuatan pilihan dari 5.984 menjadi 944 sel dan respons dari 19.277 menjadi 11.381 byte. Dengan satu transaksi tertunda, pembacaan rentang pemeriksaan turun dari 24 menjadi 11. Durasi GAS belum diukur. Ganti Akses.gs, Code.gs, Hapus.gs, Jenjang.gs, dan Peserta.html bersama dari branch perf/pembacaan-peserta-lanjutan.
+
 ## Pemilihan Pendamping di Pengajar Sesi
 Dialog Pengajar Sesi menggunakan satu daftar centang yang dapat dilipat untuk memilih hingga lima Pendamping. Pilihan lama tampil saat sesi dibuka, dan akun yang dipilih sebagai Pengajar Utama tidak dapat dipilih juga sebagai Pendamping. Modal memuat sesi dan penugasan hanya untuk program yang dipilih.
 

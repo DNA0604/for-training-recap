@@ -1,5 +1,11 @@
 # Changelog
 
+## Pemuatan lanjutan Peserta Program
+
+- Muat pilihan Program dan Jenjang tanpa membaca isi Sesi dan Keikutsertaan.
+- Gunakan kembali hasil pencarian dan halaman yang sudah dibuka selama halaman tetap terbuka. Ambil data terbaru saat Muat Ulang atau setelah perubahan.
+- Periksa transaksi tertunda setelah pemuatan utama, dengan penggunaan ulang hasil baca dalam satu permintaan.
+
 ## Pemilihan Pendamping di Pengajar Sesi
 - Ganti lima dropdown dengan satu daftar centang. Pertahankan batas lima Pendamping dan larang peran ganda pada sesi yang sama.
 - Muat sesi dan penugasan untuk program terpilih. Periksa akun pengajar bersama dalam satu pembacaan direktori, lalu gunakan hasil simpan terverifikasi untuk memperbarui dialog.

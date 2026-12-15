@@ -28,10 +28,10 @@ function bacaHeaderJenjang_(name){
   if(new Set(names).size!==names.length)throw Error('Header duplikat pada '+name+'.');
   return header;
 }
-function bacaStrukturJenjang_(headerSesiSaja,idJenjang) {
+function bacaStrukturJenjang_({headerSaja=[],idJenjang=''}={}) {
   pastikanMigrasiJenjangSiap_();
   const txt=v=>String(v==null?'':v).trim(),table=bacaMentahJenjang_('Jenjang',true);
-  const header=name=>headerSesiSaja&&name==='Sesi'?bacaHeaderJenjang_(name):bacaMentahJenjang_(name).header;
+  const header=name=>headerSaja.includes(name)?bacaHeaderJenjang_(name):bacaMentahJenjang_(name).header;
   if(!table){
     if(idJenjang)throw Error('Struktur Jenjang belum dimigrasikan.');
     for(const n of ['Sesi','Keikutsertaan'])if(header(n).includes('id_jenjang'))throw Error('Struktur Jenjang sebagian; periksa migrasi sebelum menggunakan aplikasi.');
@@ -44,7 +44,7 @@ function bacaStrukturJenjang_(headerSesiSaja,idJenjang) {
 }
 function konteksJenjang_(idProgram,idJenjang,wajib,headerSesiSaja) {
   const txt=v=>String(v==null?'':v).trim(),p=txt(idProgram),id=txt(idJenjang);
-  const struktur=bacaStrukturJenjang_(headerSesiSaja,id);
+  const struktur=bacaStrukturJenjang_({headerSaja:headerSesiSaja?['Sesi']:[],idJenjang:id});
   if(!struktur.aktif)return {aktif:false,id:'',daftar:[]};
   const daftar=struktur.records.filter(r=>txt(r.id_program)===p).map(r=>({id:txt(r.id_jenjang),nama:txt(r.nama_jenjang),id_program:p}));
   if(id&&!daftar.some(r=>r.id===id))throw Error('Jenjang tidak ditemukan pada program yang dipilih.');

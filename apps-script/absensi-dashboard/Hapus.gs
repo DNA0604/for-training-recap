@@ -269,7 +269,9 @@ function hapusDataIndex(d) {
 }
 function muatPenghapusanTertundaIndex() {
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatPenghapusanTertundaIndex');
-  wajibPemilikIndex_();const snapshot=ukurTahap_('penghapusan_riwayat',auditHapus_),audit=periksaAuditSebelumHapus_(null,snapshot);return {sukses:true,transaksi_lain:audit.transaksi.filter(t=>!t.penghapusan),jumlah_riwayat_lama:audit.legacy,transaksi:Array.from(transaksiHapus_(snapshot),([tx,r])=>({tx,row:r})).filter(x=>!['SELESAI','DIBATALKAN'].includes(x.row.status_transaksi)).map(x=>Object.assign({id_transaksi:x.tx,status:x.row.status_transaksi},JSON.parse(x.row.nilai_sesudah)))};
+  wajibPemilikIndex_();const snapshot=ukurTahap_('penghapusan_riwayat',auditHapus_);
+  const audit=ukurTahap_('penghapusan_cakupan',()=>periksaAuditSebelumHapus_(null,snapshot));
+  return {sukses:true,transaksi_lain:audit.transaksi.filter(t=>!t.penghapusan),jumlah_riwayat_lama:audit.legacy,transaksi:Array.from(transaksiHapus_(snapshot),([tx,r])=>({tx,row:r})).filter(x=>!['SELESAI','DIBATALKAN'].includes(x.row.status_transaksi)).map(x=>Object.assign({id_transaksi:x.tx,status:x.row.status_transaksi},JSON.parse(x.row.nilai_sesudah)))};
 }
 function lanjutkanPenghapusanIndex(d) {
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('lanjutkanPenghapusanIndex');

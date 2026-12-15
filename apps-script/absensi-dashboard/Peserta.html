@@ -1179,12 +1179,11 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       }
       let participantJenjangList=[],participantJenjangActive=false;
       async function reloadPrograms(id = "") {
-        const r = await rpc("muatAwalIndex");
+        const r = await rpc("muatAwalIndex", "peserta");
         if (!r || !r.sukses) throw Error("Data program tidak tersedia.");
         navigationBase = window.resolveDatabaseBase((r.navigasi && r.navigasi.url) || "");
         allPrograms = r.data.program;
         participantJenjangList=r.data.jenjang||[];participantJenjangActive=Boolean(r.data.struktur_jenjang);
-        allSessions = r.data.sesi;
         options(
           $("program"),
           "Pilih program",
@@ -1213,7 +1212,6 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       let saving = false,
         navigationBase = "",
         allPrograms = [],
-        allSessions = [],
         activeParticipantProgram = "";
       let participantSeq = 0,
         participantPage = 0,
@@ -1225,8 +1223,15 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         importFinished = false,
         importFileSeq = 0,
         excelBook = null,
-        searchTimer = null,
+        participantSearchTimer = null,
+        oldSearchTimer = null,
         oldSearchSeq = 0;
+      const participantPages = new Map();
+      const maxParticipantPages = 20;
+      const pageRoot = document.documentElement;
+      new MutationObserver(() => {
+        if (pageRoot.hasAttribute("data-panitia-locked")) participantPages.clear();
+      }).observe(pageRoot, { attributes: true, attributeFilter: ["data-panitia-locked"] });
       function updateNavigation() {
         const id = $("program").value;
         [
@@ -1313,7 +1318,8 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         participantPage = 0;
         participantTotal = 0;
         ++oldSearchSeq;
-        clearTimeout(searchTimer);
+        clearTimeout(participantSearchTimer);
+        clearTimeout(oldSearchTimer);
         $("participantSearch").value = "";
         $("oldParticipantSearch").value = "";
         $("oldParticipantResults").replaceChildren();
@@ -1322,9 +1328,20 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         $("participantCount").textContent =
           "Pilih program untuk melihat peserta.";
         controls();
-        await loadParticipants();
+        await loadParticipants(true);
       }
-      $("participantJenjang").addEventListener('change',()=>{if(saving||importRun)return;++participantSeq;participantPage=0;invalidatePreview();controls();loadParticipants();});
+      $("participantJenjang").addEventListener("change", () => {
+        if (saving || importRun) return;
+        participantPage = 0;
+        participantTotal = 0;
+        ++oldSearchSeq;
+        clearTimeout(oldSearchTimer);
+        $("oldParticipantResults").replaceChildren();
+        $("participantsBody").replaceChildren();
+        $("participantCount").textContent = "Memuat peserta Jenjang…";
+        invalidatePreview();
+        void loadParticipants(true);
+      });
       async function refreshAfterEdit() {
         await loadParticipants();
       }
@@ -1357,6 +1374,8 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         } catch (e) {
           message(e.message || "Halaman gagal dimuat.", "error");
           $("blocked").classList.remove("hidden");
+        } finally {
+          void loadPendingDeletes();
         }
       }
       function invalidatePreview() {
@@ -1368,26 +1387,28 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         $("importConfirm").textContent = "Impor Peserta";
         controls();
       }
-      async function loadParticipants() {
+      async function loadParticipants(pakaiHasilSebelumnya = false) {
+        clearTimeout(participantSearchTimer);
+        if (pageRoot.hasAttribute("data-panitia-locked")) return;
+        if (!pakaiHasilSebelumnya) participantPages.clear();
         const id = $("program").value,
           seq = ++participantSeq;
         if (!id) {
+          participantLoading = false;
           $("participantsBody").replaceChildren();
           $("participantCount").textContent = "Pilih program terlebih dahulu.";
           controls();
           return;
         }
-        participantLoading = true;
+        const q = $("participantSearch").value.trim(), page = participantPage, jenjang = $("participantJenjang").value;
+        const key = JSON.stringify([id, jenjang, q.toLowerCase(), page]);
+        const cached = participantPages.get(key);
+        participantLoading = !cached;
         controls();
         try {
-          const r = await rpc(
-            "muatPesertaProgramIndex",
-            id,
-            $("participantSearch").value.trim(),
-            participantPage,
-            $("participantJenjang").value,
-          );
-          if (seq !== participantSeq) return;
+          const r = cached || await rpc("muatPesertaProgramIndex", id, q, page, jenjang);
+          if (seq !== participantSeq || pageRoot.hasAttribute("data-panitia-locked")) return;
+          if (!r?.sukses || !Array.isArray(r.peserta)) throw Error("Daftar peserta tidak tersedia.");
           participantTotal = r.jumlah_cocok;
           const body = $("participantsBody");
           body.replaceChildren();
@@ -1430,9 +1451,12 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
             " peserta program · " +
             r.jumlah_cocok +
             " sesuai pencarian · halaman " +
-            (participantPage + 1) +
+            (page + 1) +
             " dari " +
             Math.max(1, Math.ceil(r.jumlah_cocok / 50));
+          participantPages.delete(key);
+          participantPages.set(key, r);
+          if (participantPages.size > maxParticipantPages) participantPages.delete(participantPages.keys().next().value);
         } catch (e) {
           if (seq === participantSeq)
             message(e.message || "Daftar peserta gagal dimuat.", "error");
@@ -2162,19 +2186,22 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       });
 
       $("program").addEventListener("change", changeProgram);
-      $("refreshParticipants").addEventListener("click", loadParticipants);
+      $("refreshParticipants").addEventListener("click", () => loadParticipants());
       $("participantSearch").addEventListener("input", () => {
-        clearTimeout(searchTimer);
+        clearTimeout(participantSearchTimer);
+        ++participantSeq;
         participantPage = 0;
-        searchTimer = setTimeout(loadParticipants, 300);
+        participantLoading = Boolean($("program").value);
+        controls();
+        participantSearchTimer = setTimeout(() => loadParticipants(true), 300);
       });
       $("previousParticipants").addEventListener("click", () => {
         participantPage--;
-        loadParticipants();
+        void loadParticipants(true);
       });
       $("nextParticipants").addEventListener("click", () => {
         participantPage++;
-        loadParticipants();
+        void loadParticipants(true);
       });
       $("fileInput").addEventListener("change", fileChanged);
       $("workbookSheet").addEventListener("change", () => {
@@ -2200,8 +2227,8 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         ),
       );
       $("oldParticipantSearch").addEventListener("input", () => {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(searchOld, 300);
+        clearTimeout(oldSearchTimer);
+        oldSearchTimer = setTimeout(searchOld, 300);
       });
       $("openSingleParticipant").addEventListener("click", () => {
         if (saving || importRun || !$("program").value) return;
@@ -2279,6 +2306,8 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
         finally{saving=false;controls();updateDeleteControls();if(deleteContext)$(deleteContext.id_transaksi?'deleteDataAgree':'deleteDataReason').focus();}
       }
       async function loadPendingDeletes() {
+        const role=window.panitiaIdentity?.peran;
+        if(pageRoot.hasAttribute('data-panitia-locked')||(role&&role!=='admin_pelatihan'))return;
         if(deleteChecking)return;deleteChecking=true;updateDeleteControls();
         try{
           const r=await rpc('muatPenghapusanTertundaIndex');if(!r||!r.sukses)throw Error('Status transaksi tidak tersedia.');
@@ -2404,7 +2433,6 @@ dialog button.modal-close:disabled {opacity:.5;cursor:wait;}
       $('masterParticipantSearchForm').addEventListener('submit',e=>{e.preventDefault();if(saving||masterLoading||importRun)return;masterPage=0;loadMasterParticipants();});
       $('previousMasterParticipants').addEventListener('click',()=>{if(saving||masterLoading||masterPage===0)return;masterPage--;loadMasterParticipants();});
       $('nextMasterParticipants').addEventListener('click',()=>{if(saving||masterLoading||(masterPage+1)*50>=masterTotal)return;masterPage++;loadMasterParticipants();});
-      loadPendingDeletes();
       init();
     </script>
   <script id="flat-dashboard-interactions">

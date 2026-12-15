@@ -3402,9 +3402,30 @@ function tabelIndex_(nama,wajib){
   return result;
 }
 function versiBarisIndex_(row){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(row),Utilities.Charset.UTF_8).map(b=>('0'+(b&255).toString(16)).slice(-2)).join('');}
-function muatAwalIndex(){
+function muatAwalIndex(mode){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatAwalIndex');
   wajibPemilikIndex_();
+  const data=mode==='peserta'?dataPilihanPeserta_():dataAwalMonitoring_();
+  return (typeof saringAwalPanitia_==='function'?saringAwalPanitia_:v=>v)({sukses:true,zona_waktu:databasePelatihan_().getSpreadsheetTimeZone(),data,navigasi:navigasiPelatihan_()});
+}
+function dataPilihanPeserta_(){
+  const txt=v=>String(v||'').trim();
+  const tersedia=typeof bacaStrukturJenjang_==='function';
+  const struktur=ukurTahap_('peserta_awal_jenjang',()=>tersedia?bacaStrukturJenjang_({headerSaja:['Sesi','Keikutsertaan']}):{aktif:false,records:[]});
+  const namaPerProgram=new Map();
+  const jenjang=struktur.records.map(r=>{
+    const program=txt(r.id_program);
+    if(!namaPerProgram.has(program))namaPerProgram.set(program,[]);
+    namaPerProgram.get(program).push(txt(r.nama_jenjang));
+    return {id:String(r.id_jenjang),id_program:String(r.id_program),nama:String(r.nama_jenjang)};
+  });
+  const program=ukurTahap_('peserta_awal_program',()=>tabelIndex_('Program',['id_program','nama_program','kategori_pelatihan','jenjang']).records.map(p=>({
+    id_program:txt(p.id_program),nama_program:txt(p.nama_program),kategori_pelatihan:txt(p.kategori_pelatihan),
+    jenjang:struktur.aktif?(namaPerProgram.get(txt(p.id_program))||[]).join(', '):tersedia?String(p.jenjang||''):txt(p.jenjang)
+  })).filter(p=>p.id_program));
+  return {sukses:true,sesi:[],program,struktur_jenjang:struktur.aktif,jenjang};
+}
+function dataAwalMonitoring_(){
   // The authenticated page already reads these sources in its request snapshot; do not read display ranges again.
   const txt=v=>String(v==null?'':v).trim(),sessionTable=tabelIndex_('Sesi',['id_sesi','id_program','nama_sesi']);
   const data={sukses:true,sesi:sessionTable.records.map(s=>Object.assign({id_sesi:txt(s.id_sesi),id_program:txt(s.id_program),nama_sesi:txt(s.nama_sesi)},sessionTable.header.includes('id_jenjang')?{id_jenjang:txt(s.id_jenjang)}:{}))};
@@ -3413,7 +3434,7 @@ function muatAwalIndex(){
     .map(p=>({id_program:String(p.id_program||'').trim(),nama_program:String(p.nama_program||'').trim(),kategori_pelatihan:String(p.kategori_pelatihan||'').trim(),jenjang:typeof namaJenjangProgram_==='function'?namaJenjangProgram_(p.id_program,p.jenjang):String(p.jenjang||'').trim()}))
     .filter(p=>p.id_program);
   if(typeof bacaMentahJenjang_==='function'){const j=bacaMentahJenjang_('Jenjang',true);data.struktur_jenjang=Boolean(j);data.jenjang=j?j.records.map(r=>({id:String(r.id_jenjang),id_program:String(r.id_program),nama:String(r.nama_jenjang)})):[];}
-  return (typeof saringAwalPanitia_==='function'?saringAwalPanitia_:v=>v)({sukses:true,zona_waktu:databasePelatihan_().getSpreadsheetTimeZone(),data:data,navigasi:navigasiPelatihan_()});
+  return data;
 }
 function muatKehadiranIndex(idSesi,mode){
   if(typeof wajibEndpointAkses_==='function')wajibEndpointAkses_('muatKehadiranIndex');
