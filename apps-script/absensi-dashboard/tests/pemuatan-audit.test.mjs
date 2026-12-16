@@ -16,8 +16,8 @@ test('Beranda resolves program Jenjang once and still reads changed labels at th
  spy.reset();
  const before=h.call(h.admin,'muatBerandaIndex');
  assert.equal(checks,1);
- assert.equal(spy.snapshot()['main/Kehadiran/getValues'],1);
- assert.equal(spy.snapshot()['main/Catatan_Perilaku/getValues'],1);
+ assert.equal(spy.snapshot()['main/Kehadiran/getValues'],undefined);
+ assert.equal(spy.snapshot()['main/Catatan_Perilaku/getValues'],undefined);
  assert.equal(before.program.find(p=>p.id==='BERANDA-1').jenjang,'Jenjang 1');
 
  h.t.h.patch('Jenjang','BERANDA-JEN-1','id_jenjang',{nama_jenjang:'Nama Terbaru'});

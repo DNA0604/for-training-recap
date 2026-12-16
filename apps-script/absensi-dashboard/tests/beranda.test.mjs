@@ -10,10 +10,19 @@ function formatDate(date, zone, pattern) {
 }
 function harness(data = empty(), authorized = true) {
   const reads = [];
+  const ranges = [];
   const tables = {Program:['program',['id_program','nama_program','kategori_pelatihan','jenjang','tanggal_mulai','tanggal_selesai','status_program']],Peserta:['peserta',['id_peserta']],Keikutsertaan:['ikut',['id_keikutsertaan','id_program','id_peserta','status_keikutsertaan']],Sesi:['sesi',['id_sesi','id_program','nama_sesi','tanggal_sesi','jam_mulai','jam_selesai']],Kehadiran:['hadir',['id_kehadiran','id_sesi','id_keikutsertaan','waktu_datang','waktu_pulang','waktu_datang_terverifikasi','waktu_pulang_terverifikasi']],Catatan_Perilaku:['catatan',['id_catatan','id_keikutsertaan','id_sesi','status_validasi']]};
+  tables.Kehadiran[1].push('metode_input','status_kehadiran','alasan_koreksi','status_perhitungan_ulang');
+  tables.Catatan_Perilaku[1].push('cakupan_kejadian','keterangan','bukti_pendukung');
   const spreadsheet = {getSpreadsheetTimeZone:()=> 'Asia/Jakarta',getOwner:()=>({getEmail:()=> 'owner@example.test'}),getSheetByName:name=>{
-    reads.push(name);const [key,headers] = tables[name];
-    return {getDataRange:()=>({getValues:()=>[headers,...data[key].map(row=>headers.map(k=>row[k]??''))]})};
+    reads.push(name);
+    const [key,headers] = tables[name];
+    const rows=[headers,...data[key].map(row=>headers.map(k=>row[k]??''))];
+    const getRange=(start,column,count,width)=>({getValues:()=>{
+      ranges.push({name,start,column,count,width});
+      return rows.slice(start-1,start-1+count).map(row=>row.slice(column-1,column-1+width));
+    }});
+    return {getDataRange:()=>getRange(1,1,rows.length,headers.length),getLastRow:()=>rows.length,getLastColumn:()=>headers.length,getRange};
   }};
   const context = vm.createContext({Date, console,
     Utilities:{formatDate,parseDate:(s,z)=>new Date(s.replace(' ','T')+(z==='UTC'?'Z':'+07:00'))},
@@ -23,7 +32,7 @@ function harness(data = empty(), authorized = true) {
     HtmlService:{createHtmlOutputFromFile:name=>({name,setTitle(title){this.title=title;return this;},addMetaTag(){return this;}})}
   });
   vm.runInContext(source,context);vm.runInContext(fs.readFileSync(new URL('../PresensiManual.gs',import.meta.url),'utf8'),context);
-  return {context,reads,summary:(d=data,time=now,zone='Asia/Jakarta')=>JSON.parse(JSON.stringify(context.ringkasBeranda_(d,time,zone)))};
+  return {context,reads,ranges,summary:(d=data,time=now,zone='Asia/Jakarta')=>JSON.parse(JSON.stringify(context.ringkasBeranda_(d,time,zone)))};
 }
 function empty() {return {program:[],peserta:[],ikut:[],sesi:[],hadir:[],catatan:[]};}
 function fixture() {
@@ -63,8 +72,21 @@ test('duplicate IDs or duplicate memberships fail instead of inflating numbers',
 test('foreign-program notes and attendance are not counted',()=>{
   const d=fixture();d.catatan.push({id_catatan:'C5',id_keikutsertaan:'K3',id_sesi:'S1',status_validasi:'belum_divalidasi'});d.hadir.push({id_kehadiran:'H5',id_keikutsertaan:'K3',id_sesi:'S1'});const r=harness(d).summary();assert.equal(r.tindak_lanjut.catatan,2);assert.equal(r.tindak_lanjut.absensi,1);
 });
-test('endpoint checks owner before reading; successful call reads each table once',()=>{
+test('endpoint checks owner before reading; Beranda loads each table with the expected range',()=>{
   const denied=harness(fixture(),false);assert.throws(()=>denied.context.muatBerandaIndex(),/Akses/);assert.deepEqual(denied.reads,[]);const allowed=harness();assert.equal(allowed.context.muatBerandaIndex().sukses,true);assert.deepEqual(allowed.reads,['Program','Peserta','Keikutsertaan','Sesi','Kehadiran','Catatan_Perilaku']);
+  const sized=harness(fixture());
+  assert.equal(sized.context.muatBerandaIndex().sukses,true);
+  for(const [name,header,body] of [['Kehadiran',11,9],['Catatan_Perilaku',7,5]]){
+    assert.deepEqual(sized.ranges.filter(range=>range.name===name).map(range=>range.width),[header,body]);
+  }
+});
+test('a blank ID inside Beranda’s narrower range preserves full-row validation',()=>{
+  const d=fixture(),tables=harness(d);
+  d.hadir.push({}, {alasan_koreksi:'Catatan tanpa ID'});
+  assert.throws(()=>tables.context.muatBerandaIndex(),/ID kosong atau duplikat pada Kehadiran/);
+  assert.deepEqual(tables.ranges.filter(range=>range.name==='Kehadiran').map(range=>range.width),[11,9,11]);
+  d.hadir.pop();
+  assert.equal(tables.context.muatBerandaIndex().sukses,true);
 });
 test('a missing core sheet raises an error rather than returning a zero dashboard',()=>{
   const {context:c}=harness();c.SpreadsheetApp.getActiveSpreadsheet().getSheetByName=()=>null;assert.throws(()=>c.muatBerandaIndex(),/Sheet tidak ditemukan/);

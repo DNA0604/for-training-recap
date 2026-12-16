@@ -1,5 +1,10 @@
 # Changelog
 
+## Kolom sumber ringkasan Beranda
+
+- Baca blok kolom Kehadiran dan Catatan Perilaku yang diperlukan oleh ringkasan.
+- Gunakan pembacaan lengkap saat ditemukan baris tanpa ID agar pemeriksaan data tetap berlaku.
+
 ## Pemangkasan pembacaan Beranda
 
 - Periksa struktur Jenjang sekali dan kelompokkan namanya menurut program.

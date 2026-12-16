@@ -2,6 +2,11 @@
 
 Status updated: 2 December 2026, Asia/Jakarta. The accepted sidebar/navigation baseline originated on 24 October; the latest deletion feature and transaction fix were subsequently deployed, tested and accepted by the user on 27 October. Continue from this cumulative source, superseding the earlier flat-dashboard UI package.
 
+## Kolom sumber ringkasan Beranda
+Beranda membaca satu blok data dari masing-masing sheet Kehadiran dan Catatan Perilaku berdasarkan posisi kolom pada header. Blok mencakup identitas, relasi, waktu presensi asli dan terverifikasi, penanda presensi manual, status validasi serta cakupan catatan. Pembacaan lengkap tetap dipakai jika blok mencakup seluruh kolom, header berubah selama pembacaan, atau ada baris tanpa ID. Cara ini mempertahankan pemeriksaan relasi dan deteksi baris yang memiliki data di luar blok.
+
+Dalam simulasi 200 program, 1.200 peserta unik, 600 sesi, dan 36.000 catatan kehadiran, total pembacaan turun dari 1.123.894 menjadi 561.416 sel. Jumlah rentang naik dari 7 menjadi 9 karena dua pembacaan header. Median dari 10 pengukuran per versi turun dari 2.575 menjadi 1.322 ms. Ringkasan Admin, Petugas Kelas, dan Pengajar setara dengan pembacaan lengkap. Durasi GAS belum diukur. Ganti Code.gs dari branch perf/kolom-ringkas-beranda.
+
 ## Pemangkasan pembacaan Beranda
 Log operasional sebelum perubahan mencatat muatBerandaIndex total 2.499 ms, otorisasi 296 ms, dan eksekusi 2.203 ms. Beranda memeriksa struktur Jenjang sekali untuk menyusun nama Jenjang seluruh program. Pembacaan dan validasi data tetap langsung dalam setiap permintaan. Log WAKTU kini juga mencatat pembacaan Program, Peserta, Keikutsertaan, Sesi dan Jenjang, serta zona waktu dan navigasi.
 

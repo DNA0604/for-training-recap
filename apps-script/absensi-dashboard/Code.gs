@@ -4929,12 +4929,47 @@ function muatBerandaIndex() {
     peserta: ukurTahap_('beranda_baca_peserta',()=>tabelIndex_('Peserta', ['id_peserta']).records),
     ikut: ukurTahap_('beranda_baca_keikutsertaan',()=>tabelIndex_('Keikutsertaan', ['id_keikutsertaan','id_program','id_peserta','status_keikutsertaan']).records),
     sesi: ukurTahap_('beranda_baca_sesi',()=>tabelIndex_('Sesi', ['id_sesi','id_program','nama_sesi','tanggal_sesi','jam_mulai','jam_selesai']).records),
-    hadir: ukurTahap_('beranda_baca_kehadiran',()=>tabelIndex_('Kehadiran', ['id_kehadiran','id_sesi','id_keikutsertaan','waktu_datang','waktu_pulang','waktu_datang_terverifikasi','waktu_pulang_terverifikasi']).records),
-    catatan: ukurTahap_('beranda_baca_catatan',()=>tabelIndex_('Catatan_Perilaku', ['id_catatan','id_keikutsertaan','id_sesi','status_validasi']).records)
+    hadir: ukurTahap_('beranda_baca_kehadiran',()=>bacaKolomRingkasanBeranda_('Kehadiran',
+      ['id_kehadiran','id_sesi','id_keikutsertaan','waktu_datang','waktu_pulang','waktu_datang_terverifikasi','waktu_pulang_terverifikasi'],
+      ['metode_input','status_kehadiran'])),
+    catatan: ukurTahap_('beranda_baca_catatan',()=>bacaKolomRingkasanBeranda_('Catatan_Perilaku',
+      ['id_catatan','id_keikutsertaan','id_sesi','status_validasi'],['cakupan_kejadian']))
   };
   const result = ukurTahap_('beranda_ringkas',()=>ringkasBeranda_(typeof saringBerandaPanitia_==='function'?saringBerandaPanitia_(data):data, Date.now(), zona));
   result.navigasi = ukurTahap_('beranda_navigasi',navigasiPelatihan_);
   return result;
+}
+
+function bacaKolomRingkasanBeranda_(nama,wajib,tambahan){
+  if(typeof pastikanMigrasiJenjangSiap_==='function')pastikanMigrasiJenjangSiap_();
+  const book=databasePelatihan_();
+  const sheet=typeof sheetBacaanPermintaan_==='function'?sheetBacaanPermintaan_(book,nama):book.getSheetByName(nama);
+  if(!sheet)throw Error('Sheet tidak ditemukan: '+nama);
+
+  const bacaLengkap=()=>tabelIndex_(nama,wajib).records;
+  const jumlahKolom=sheet.getLastColumn();
+  if(!jumlahKolom)return bacaLengkap();
+  const teks=v=>String(v==null?'':v).trim();
+  const header=sheet.getRange(1,1,1,jumlahKolom).getValues()[0].map(teks);
+  if(wajib.some(kolom=>!header.includes(kolom)))return bacaLengkap();
+
+  const kolom=wajib.concat(tambahan.filter(key=>header.includes(key)));
+  const posisi=kolom.map(key=>header.lastIndexOf(key));
+  const kiri=Math.min(...posisi),lebar=Math.max(...posisi)-kiri+1;
+  if(lebar===jumlahKolom)return bacaLengkap();
+
+  // Membaca satu blok agar ID dan nilai berasal dari baris yang sama.
+  const jumlahBaris=sheet.getLastRow();
+  if(!jumlahBaris)return bacaLengkap();
+  const [headerBlok,...baris]=sheet.getRange(1,kiri+1,jumlahBaris,lebar).getValues();
+  const indeks=posisi.map(i=>i-kiri);
+  if(!kolom.every((key,i)=>teks(headerBlok[indeks[i]])===key))return bacaLengkap();
+  // Jalur lengkap membedakan baris kosong dari baris tanpa ID yang berisi data di luar blok.
+  if(baris.some(row=>!teks(row[indeks[0]])))return bacaLengkap();
+
+  const records=baris.map(row=>Object.fromEntries(kolom.map((key,i)=>[key,row[indeks[i]]])));
+  if(typeof validasiTabelJenjang_==='function')validasiTabelJenjang_(nama,{header,records});
+  return records;
 }
 
 function ringkasBeranda_(data, now, zona) {
